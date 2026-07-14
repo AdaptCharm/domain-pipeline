@@ -17,7 +17,7 @@ from typing import List, Dict, Optional
 # ---------------------------------------------------------------------------
 # Constants & Shared Templates
 # ---------------------------------------------------------------------------
-TEMPLATE_VERSION = "2.5"
+TEMPLATE_VERSION = "2.6"
 
 OUTPUT_PROTOCOL = textwrap.dedent("""\
     OUTPUT PROTOCOL (read carefully):
@@ -104,7 +104,7 @@ TEMPLATE_FR = textwrap.dedent("""\
     DOMAIN: {{DOMAIN}}
     SCHEMA: Use ONLY the attached schema-metadata.md.
 
-    BLOCK -- file="{{SLUG}}-functional-requirements.md"
+    BLOCK -- file="{{SLUG}-functional-requirements.md"
 """)
 
 TEMPLATE_BLUEPRINT = textwrap.dedent("""\
@@ -118,8 +118,8 @@ TEMPLATE_BLUEPRINT = textwrap.dedent("""\
     - out/{{SLUG}}-blueprint.md
 
     Using:
-    - out/{{SLUG}}-functional-requirements.md
-    - out/{{SLUG}}-schema-metadata.md
+    - out/{{SLUG}-functional-requirements.md
+    - out/{{SLUG}-schema-metadata.md
 
     Don't read any other files unless directed by the prompt.
 """)
@@ -183,7 +183,8 @@ def embed_files(prompt: str, files: List[Path]) -> str:
         
     tree_str = generate_tree_str(valid_files)
     tree_section = (
-        "## Directory Tree\n"
+        "DIRECTORY TREE\n"
+        "===============\n\n"
         "```text\n"
         f"{tree_str}\n"
         "```\n\n"
