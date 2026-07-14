@@ -17,7 +17,7 @@ from typing import List, Dict, Optional
 # ---------------------------------------------------------------------------
 # Constants & Shared Templates
 # ---------------------------------------------------------------------------
-TEMPLATE_VERSION = "2.3"
+TEMPLATE_VERSION = "2.5"
 
 OUTPUT_PROTOCOL = textwrap.dedent("""\
     OUTPUT PROTOCOL (read carefully):
@@ -65,8 +65,8 @@ TEMPLATE_DDL = textwrap.dedent("""\
     RELATIONSHIPS:
     {{RELATIONSHIPS}}
 
-    BLOCK 1 -- file="{{SLUG}-schema-19c.sql}" -- Oracle 19c-compatible baseline.
-    BLOCK 2 -- file="{{SLUG}-schema-26ai.sql}" -- Oracle Database 26ai variant.
+    BLOCK 1 -- file="{{SLUG}}-schema-19c.sql" -- Oracle 19c-compatible baseline.
+    BLOCK 2 -- file="{{SLUG}}-schema-26ai.sql" -- Oracle Database 26ai variant.
 """)
 
 TEMPLATE_SEED = textwrap.dedent("""\
@@ -78,8 +78,8 @@ TEMPLATE_SEED = textwrap.dedent("""\
 
     SCHEMA: Respect every table, column, and constraint in the attached DDL files.
 
-    BLOCK 1 -- file="{{SLUG}-seed-data-19c.sql}" -- seeds 19c schema.
-    BLOCK 2 -- file="{{SLUG}-seed-data-26ai.sql}" -- seeds 26ai schema.
+    BLOCK 1 -- file="{{SLUG}}-seed-data-19c.sql" -- seeds 19c schema.
+    BLOCK 2 -- file="{{SLUG}}-seed-data-26ai.sql" -- seeds 26ai schema.
 """)
 
 TEMPLATE_METADATA = textwrap.dedent("""\
@@ -92,7 +92,7 @@ TEMPLATE_METADATA = textwrap.dedent("""\
     DOMAIN: {{DOMAIN}}
     SOURCE: Use the baseline 19c schema as ground truth.
 
-    BLOCK -- file="{{SLUG}-schema-metadata.md}"
+    BLOCK -- file="{{SLUG}}-schema-metadata.md"
 """)
 
 TEMPLATE_FR = textwrap.dedent("""\
@@ -104,7 +104,7 @@ TEMPLATE_FR = textwrap.dedent("""\
     DOMAIN: {{DOMAIN}}
     SCHEMA: Use ONLY the attached schema-metadata.md.
 
-    BLOCK -- file="{{SLUG}-functional-requirements.md}"
+    BLOCK -- file="{{SLUG}}-functional-requirements.md"
 """)
 
 TEMPLATE_BLUEPRINT = textwrap.dedent("""\
@@ -115,11 +115,11 @@ TEMPLATE_BLUEPRINT = textwrap.dedent("""\
     - references/apex-fa-icons-allowlist.txt
 
     Generate:
-    - out/{{SLUG}-blueprint.md}
+    - out/{{SLUG}}-blueprint.md
 
     Using:
-    - out/{{SLUG}-functional-requirements.md}
-    - out/{{SLUG}-schema-metadata.md}
+    - out/{{SLUG}}-functional-requirements.md
+    - out/{{SLUG}}-schema-metadata.md
 
     Don't read any other files unless directed by the prompt.
 """)
@@ -134,12 +134,41 @@ def detect_language(file_path: Path) -> str:
         ".py": "python", ".yml": "yaml", ".yaml": "yaml", ".csv": "text",
     }.get(file_path.suffix.lower(), "text")
 
+def generate_tree_str(files: List[Path]) -> str:
+    # Group files by their parent directory
+    tree_dict = {}
+    for f in files:
+        folder = f.parent.name
+        if folder not in tree_dict:
+            tree_dict[folder] = []
+        tree_dict[folder].append(f.name)
+    
+    if not tree_dict:
+        return ""
+        
+    lines = ["."]
+    folders = sorted(list(tree_dict.keys()))
+    for i, folder in enumerate(folders):
+        is_last_folder = (i == len(folders) - 1)
+        folder_prefix = "└── " if is_last_folder else "├── "
+        lines.append(f"{folder_prefix}{folder}/")
+        
+        file_list = sorted(tree_dict[folder])
+        for j, file in enumerate(file_list):
+            is_last_file = (j == len(file_list) - 1)
+            if is_last_folder:
+                file_prefix = "    └── " if is_last_file else "    ├── "
+            else:
+                file_prefix = "│   └── " if is_last_file else "│   ├── "
+            lines.append(f"{file_prefix}{file}")
+            
+    return "\n".join(lines)
+
 def embed_files(prompt: str, files: List[Path]) -> str:
     blocks = []
-    for f in files:
-        if not f.exists():
-            print(f"  [!] Warning: Reference file missing: {f}")
-            continue
+    valid_files = [f for f in files if f.exists()]
+    
+    for f in valid_files:
         lang = detect_language(f)
         blocks.append(
             f"### File: {f.parent.name}/{f.name}\n"
@@ -148,10 +177,20 @@ def embed_files(prompt: str, files: List[Path]) -> str:
             f"{f.read_text(encoding='utf-8')}\n"
             f"```"
         )
+        
     if not blocks:
         return prompt
         
+    tree_str = generate_tree_str(valid_files)
+    tree_section = (
+        "## Directory Tree\n"
+        "```text\n"
+        f"{tree_str}\n"
+        "```\n\n"
+    )
+    
     return (
+        tree_section +
         "REFERENCE FILES\n"
         "===============\n\n"
         + "\n---\n".join(blocks)
@@ -232,10 +271,13 @@ def cmd_create_prompts():
     proj = DomainProject(domain)
     
     if proj.manifest_file.exists():
-        print(f"Project '{proj.slug}' already exists. Overwrite prompts? (y/n)")
+        print(f"Project '{proj.slug}' already exists. Load settings and generate next prompts? (y/n)")
         if input("> ").lower() != 'y': return
         manifest = proj.load_manifest()
-        desc, prefix, entities, rels = manifest.get("description", ""), manifest.get("prefix", ""), manifest.get("entities", ""), manifest.get("relationships", "")
+        desc = manifest.get("description", "")
+        prefix = manifest.get("prefix", "")
+        entities = manifest.get("entities", "")
+        rels = manifest.get("relationships", "")
     else:
         desc = input("Description (e.g. Short-term rental marketplace...):\n> ")
         prefix = input("Prefix (e.g. ABNB):\n> ")
@@ -244,13 +286,13 @@ def cmd_create_prompts():
 
     proj.init_project(desc, prefix, entities, rels)
 
-    # Handle defaults for entities and relationships
+    # Handle defaults safely
     entities_formatted = "\n".join(f"- {e.strip()}" for e in entities.split(";") if e.strip())
-    if not entities_formatted:
+    if not entities_formatted.strip():
         entities_formatted = DEFAULT_ENTITIES_TEXT
         
     rels_formatted = "\n".join(f"- {r.strip()}" for r in rels.split(";") if r.strip())
-    if not rels_formatted:
+    if not rels_formatted.strip():
         rels_formatted = DEFAULT_RELS_TEXT
 
     mapping = {
@@ -263,43 +305,48 @@ def cmd_create_prompts():
         "REFERENCE_NOTE": REFERENCE_NOTE
     }
 
-    print(f"\nGenerating prompt package in {proj.prompts_dir}...")
+    print(f"\nEvaluating prompts for {proj.slug}...")
     
-    # 1. DDL Prompt
-    refs_ddl = [proj.refs_dir / "order-entry-schema-19c.sql"]
-    prompt_ddl = embed_files(fill_template(TEMPLATE_DDL, mapping), refs_ddl)
-    (proj.prompts_dir / "01_ddl_prompt.txt").write_text(prompt_ddl, encoding="utf-8")
-    print("  [✓] 01_ddl_prompt.txt")
-
-    # 2. Seed Data Prompt
-    refs_seed = [
-        proj.out_dir / f"{proj.slug}-schema-19c.sql",
-        proj.refs_dir / "order-entry-seed-data-19c.sql"
+    # Define Prompts and their required dependencies
+    pipeline_prompts = [
+        (
+            "01_ddl_prompt.txt", 
+            TEMPLATE_DDL, 
+            [proj.refs_dir / "order-entry-schema-19c.sql"]
+        ),
+        (
+            "02_seed_data_prompt.txt", 
+            TEMPLATE_SEED, 
+            [proj.out_dir / f"{proj.slug}-schema-19c.sql", proj.refs_dir / "order-entry-seed-data-19c.sql"]
+        ),
+        (
+            "03_schema_metadata_prompt.txt", 
+            TEMPLATE_METADATA, 
+            [proj.out_dir / f"{proj.slug}-schema-19c.sql", proj.refs_dir / "order-entry-schema-metadata.md"]
+        ),
+        (
+            "04_functional_requirements_prompt.txt", 
+            TEMPLATE_FR, 
+            [proj.out_dir / f"{proj.slug}-schema-metadata.md", proj.refs_dir / "order-entry-functional-requirements.md", proj.refs_dir / "apex-fa-icons-allowlist.txt"]
+        )
     ]
-    prompt_seed = embed_files(fill_template(TEMPLATE_SEED, mapping), refs_seed)
-    (proj.prompts_dir / "02_seed_data_prompt.txt").write_text(prompt_seed, encoding="utf-8")
-    print("  [✓] 02_seed_data_prompt.txt")
 
-    # 3. Schema Metadata Prompt
-    refs_md = [
-        proj.out_dir / f"{proj.slug}-schema-19c.sql",
-        proj.refs_dir / "order-entry-schema-metadata.md"
-    ]
-    prompt_md = embed_files(fill_template(TEMPLATE_METADATA, mapping), refs_md)
-    (proj.prompts_dir / "03_schema_metadata_prompt.txt").write_text(prompt_md, encoding="utf-8")
-    print("  [✓] 03_schema_metadata_prompt.txt")
-
-    # 4. Functional Requirements Prompt
-    refs_fr = [
-        proj.out_dir / f"{proj.slug}-schema-metadata.md",
-        proj.refs_dir / "order-entry-functional-requirements.md",
-        proj.refs_dir / "apex-fa-icons-allowlist.txt"
-    ]
-    prompt_fr = embed_files(fill_template(TEMPLATE_FR, mapping), refs_fr)
-    (proj.prompts_dir / "04_functional_requirements_prompt.txt").write_text(prompt_fr, encoding="utf-8")
-    print("  [✓] 04_functional_requirements_prompt.txt")
+    generated_any = False
+    for filename, template_text, dependencies in pipeline_prompts:
+        missing_deps = [d.name for d in dependencies if not d.exists()]
         
-    print("\nNext step: Paste prompts into AI sequentially, append responses to dump.txt, then select option 2.")
+        if missing_deps:
+            print(f"  [-] Skipping {filename} (Waiting for: {', '.join(missing_deps)})")
+        else:
+            prompt_content = embed_files(fill_template(template_text, mapping), dependencies)
+            (proj.prompts_dir / filename).write_text(prompt_content, encoding="utf-8")
+            print(f"  [✓] {filename}")
+            generated_any = True
+
+    if generated_any:
+        print("\nNext step: Paste generated prompt(s) into AI, append responses to dump.txt, then select option 2.")
+    else:
+        print("\nNo new prompts generated. Ensure you split your dump.txt to produce the missing dependencies!")
 
 def cmd_split_dump():
     domain = input("Domain slug:\n> ")
@@ -349,6 +396,11 @@ def cmd_generate_blueprint():
         proj.refs_dir / "blueprint-prompt.md",
         proj.refs_dir / "apex-fa-icons-allowlist.txt"
     ]
+    
+    missing_deps = [d.name for d in blueprint_refs if not d.exists()]
+    if missing_deps:
+        print(f"\n[!] Cannot generate blueprint prompt. Waiting for: {', '.join(missing_deps)}")
+        return
 
     print("\nPacking Blueprint Prompt...")
     raw_task = fill_template(TEMPLATE_BLUEPRINT, {"SLUG": proj.slug})
@@ -392,7 +444,7 @@ def main():
         print("\n" + "="*35)
         print(" Domain Generation Pipeline")
         print("="*35)
-        print("1. Create domain prompt package")
+        print("1. Create/Update domain prompt package")
         print("2. Split AI dump.txt into output files")
         print("3. Generate blueprint prompt")
         print("4. Pipeline status")

@@ -1,3 +1,10 @@
+## Directory Tree
+```text
+.
+└── references/
+    └── order-entry-schema-19c.sql
+```
+
 REFERENCE FILES
 ===============
 
@@ -256,5 +263,5 @@ RELATIONSHIPS:
 - host owns many properties
 - property has many bookings
 
-BLOCK 1 -- file="{{SLUG}-schema-19c.sql}" -- Oracle 19c-compatible baseline.
-BLOCK 2 -- file="{{SLUG}-schema-26ai.sql}" -- Oracle Database 26ai variant.
+BLOCK 1 -- file="airbnb-schema-19c.sql" -- Oracle 19c-compatible baseline.
+BLOCK 2 -- file="airbnb-schema-26ai.sql" -- Oracle Database 26ai variant.
