@@ -1,42 +1,74 @@
 #!/usr/bin/env python3
-"""
-domain_pipeline.py
-===================
+"""domain_pipeline.py.
+
 Domain Project Generator CLI.
-Orchestrates AI prompts, dumps, and project validation.
+
+Orchestrates AI-assisted generation of Oracle schema DDL, seed data,
+schema metadata, EARS functional requirements, and an APEX application
+blueprint for one or more "domain" projects.
+
+Each domain project lives under ``<base-dir>/<slug>/`` with the
+following layout::
+
+    projects/<slug>/
+        project.json      # static project configuration
+        dump.txt          # raw AI responses pasted in by the user
+        prompts/           # generated *_prompt.txt files, ready to paste to an AI
+        out/                # generated deliverables (DDL, seed data, docs, ...)
+
+Style/example reference material shared across all projects (e.g. the
+canonical ``order-entry`` DDL/seed/metadata examples the templates ask
+the AI to imitate) lives in a separate, sibling ``references/``
+directory so it is not duplicated per project.
+
+No third-party dependencies are required; everything here is standard
+library only, targeting Python 3.14.
 """
 
-import os
-import sys
+from __future__ import annotations
+
+import argparse
 import json
+import logging
 import re
+import sys
 import textwrap
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import List, Dict, Optional
+from typing import Iterable, Sequence
+
+logger = logging.getLogger("domain_pipeline")
 
 # ---------------------------------------------------------------------------
-# Constants & Shared Templates
+# Constants & shared vocabulary
 # ---------------------------------------------------------------------------
-TEMPLATE_VERSION = "3.3"
 
-DEFAULT_SEMANTIC_TYPES = [
+TEMPLATE_VERSION = "4.0"
+
+DEFAULT_SEMANTIC_TYPES: tuple[str, ...] = (
     "identifier", "name", "person_name", "email_address", "phone_number",
     "enumeration", "date_time", "date", "currency_amount", "quantity",
     "percentage", "binary_image", "mime_type", "file_name", "character_set",
     "url", "postal_address", "latitude", "longitude", "boolean_flag",
     "free_text", "long_text",
-]
+)
 
-DEFAULT_PATTERNS = [
+DEFAULT_PATTERNS: tuple[str, ...] = (
     "analytics-workspace", "parent-child", "smart-filter", "faceted-search",
     "calendar", "map/geo-workspace", "gallery/cards", "modal-form",
-]
+)
+
+LANGUAGE_BY_SUFFIX: dict[str, str] = {
+    ".sql": "sql", ".md": "markdown", ".txt": "text", ".json": "json",
+    ".py": "python", ".yml": "yaml", ".yaml": "yaml", ".csv": "text",
+}
 
 OUTPUT_PROTOCOL = textwrap.dedent("""\
     OUTPUT PROTOCOL (read carefully -- a script parses your response
     automatically, so precision here matters more than usual):
-    - To prevent chat interfaces from aggressively rendering Markdown and destroying formatting, 
-      you MUST return every deliverable file as a JSON object containing a single "content" key.
+    - To prevent chat interfaces from aggressively rendering Markdown and
+      destroying formatting, you MUST return every deliverable file as a
+      JSON object containing a single "content" key.
     - Wrap EACH JSON object in its own marker pair, exactly like this:
       <OUTPUT_START file="EXACT_FILENAME">
       ```json
@@ -183,13 +215,13 @@ TEMPLATE_SEED = textwrap.dedent("""\
 
     {{REFERENCE_NOTE}}
 
-    SCHEMA: two DDL files from the previous step are attached. 
-    Each seed-data file must respect every table, column, constraint, and CHECK 
-    rule of its matching DDL file exactly. Do not seed a row that the matching 
+    SCHEMA: two DDL files from the previous step are attached.
+    Each seed-data file must respect every table, column, constraint, and CHECK
+    rule of its matching DDL file exactly. Do not seed a row that the matching
     DDL's own constraints would reject.
 
-    ROW COUNTS: Not supplied -- choose reasonable demo-scale counts (dozens to 
-    low hundreds per table, proportioned the way the attached example scales 
+    ROW COUNTS: Not supplied -- choose reasonable demo-scale counts (dozens to
+    low hundreds per table, proportioned the way the attached example scales
     customers > orders > order items).
 
     REALISM CONVENTIONS (apply identically in both blocks):
@@ -237,10 +269,10 @@ TEMPLATE_SEED = textwrap.dedent("""\
 
     BLOCK 2 -- file="{{SLUG}}-seed-data-26ai.sql" -- seeds `{{SLUG}}-schema-26ai.sql`.
     Same structure as Block 1. If the 26ai schema is byte-identical to the 19c
-    schema (no 26ai-specific tables/columns were added), this block's INSERT 
-    data should match Block 1's row-for-row. If the 26ai schema added any table 
-    or column (e.g. a vector-embedding column, a duality-view-backed table), 
-    extend or add the INSERT statements needed to populate exactly those additions 
+    schema (no 26ai-specific tables/columns were added), this block's INSERT
+    data should match Block 1's row-for-row. If the 26ai schema added any table
+    or column (e.g. a vector-embedding column, a duality-view-backed table),
+    extend or add the INSERT statements needed to populate exactly those additions
     -- do not otherwise diverge from Block 1.
 
     Output only the two blocks -- no preamble, no explanation.
@@ -376,7 +408,7 @@ TEMPLATE_BLUEPRINT = textwrap.dedent("""\
     ## TASK
 
     Using the prompt and icon allowlist files:
-    - references/blueprint-prompt.md
+    - references/blueprint-template.md
     - references/apex-fa-icons-allowlist.txt
 
     Generate an APEX Application Blueprint Document:
@@ -395,365 +427,656 @@ TEMPLATE_BLUEPRINT = textwrap.dedent("""\
 """)
 
 # ---------------------------------------------------------------------------
-# Core Utilities
+# Template filling
 # ---------------------------------------------------------------------------
 
-def detect_language(file_path: Path) -> str:
-    return {
-        ".sql": "sql", ".md": "markdown", ".txt": "text", ".json": "json",
-        ".py": "python", ".yml": "yaml", ".yaml": "yaml", ".csv": "text",
-    }.get(file_path.suffix.lower(), "text")
+_PLACEHOLDER_RE = re.compile(r"\{\{(\w+)\}\}")
 
-def generate_tree_str(files: List[Path]) -> str:
-    tree_dict = {}
-    for f in files:
-        folder = f.parent.name
-        if folder not in tree_dict:
-            tree_dict[folder] = []
-        tree_dict[folder].append(f.name)
-    
-    if not tree_dict:
+
+def fill_template(template: str, mapping: dict[str, str]) -> str:
+    """Substitute every ``{{KEY}}`` placeholder in *template* from *mapping*.
+
+    Unlike a naive chain of ``str.replace`` calls, this performs a single
+    pass so replacement values can never accidentally contain (and get
+    re-scanned for) another placeholder token. Unresolved placeholders are
+    left in place and logged as a warning rather than silently ignored,
+    since a stray ``{{TOKEN}}`` in a generated prompt is otherwise easy to
+    miss.
+    """
+
+    def _substitute(match: re.Match[str]) -> str:
+        key = match.group(1)
+        if key not in mapping:
+            logger.warning("Unresolved template placeholder: {{%s}}", key)
+            return match.group(0)
+        return str(mapping[key])
+
+    return _PLACEHOLDER_RE.sub(_substitute, template)
+
+
+def format_semicolon_list(raw: str, default_text: str) -> str:
+    """Turn a ``;``-separated string into a Markdown bullet list.
+
+    Falls back to *default_text* (typically an instruction telling the AI
+    to design the missing section itself) when *raw* has no usable items.
+    """
+    items = [item.strip() for item in raw.split(";") if item.strip()]
+    if not items:
+        return default_text
+    return "\n".join(f"- {item}" for item in items)
+
+
+# ---------------------------------------------------------------------------
+# Reference-file embedding
+# ---------------------------------------------------------------------------
+
+
+def detect_language(path: Path) -> str:
+    """Return a Markdown fence language for *path*, based on its suffix."""
+    return LANGUAGE_BY_SUFFIX.get(path.suffix.lower(), "text")
+
+
+def render_directory_tree(files: Sequence[Path]) -> str:
+    """Render a compact ASCII tree grouping *files* by parent directory."""
+    by_parent: dict[Path, list[Path]] = {}
+    for file_path in files:
+        by_parent.setdefault(file_path.parent, []).append(file_path)
+
+    if not by_parent:
         return ""
-        
+
     lines = ["."]
-    folders = sorted(list(tree_dict.keys()))
-    for i, folder in enumerate(folders):
-        is_last_folder = (i == len(folders) - 1)
-        folder_prefix = "└── " if is_last_folder else "├── "
-        lines.append(f"{folder_prefix}{folder}/")
-        
-        file_list = sorted(tree_dict[folder])
-        for j, file in enumerate(file_list):
-            is_last_file = (j == len(file_list) - 1)
-            if is_last_folder:
-                file_prefix = "    └── " if is_last_file else "    ├── "
-            else:
-                file_prefix = "│   └── " if is_last_file else "│   ├── "
-            lines.append(f"{file_prefix}{file}")
-            
+    parents = sorted(by_parent, key=str)
+    for i, parent in enumerate(parents):
+        is_last_parent = i == len(parents) - 1
+        lines.append(f"{'└── ' if is_last_parent else '├── '}{parent.name}/")
+
+        siblings = sorted(by_parent[parent], key=lambda p: p.name)
+        indent = "    " if is_last_parent else "│   "
+        for j, file_path in enumerate(siblings):
+            is_last_file = j == len(siblings) - 1
+            lines.append(f"{indent}{'└── ' if is_last_file else '├── '}{file_path.name}")
+
     return "\n".join(lines)
 
-def embed_files(prompt: str, files: List[Path]) -> str:
-    blocks = []
-    valid_files = [f for f in files if f.exists()]
-    
-    for f in valid_files:
-        lang = detect_language(f)
-        blocks.append(
-            f"### File: {f.parent.name}/{f.name}\n"
-            f"Language: {lang}\n"
-            f"```{lang}\n"
-            f"{f.read_text(encoding='utf-8')}\n"
-            f"```"
-        )
-        
-    if not blocks:
+
+def embed_reference_files(prompt: str, files: Iterable[Path]) -> str:
+    """Prepend a directory tree + fenced file contents section to *prompt*.
+
+    Only files that actually exist on disk are embedded; this lets callers
+    pass a stage's full dependency list without pre-filtering.
+    """
+    existing = [f for f in files if f.exists()]
+    if not existing:
         return prompt
-        
-    tree_str = generate_tree_str(valid_files)
+
+    blocks = [
+        f"### File: {f.parent.name}/{f.name}\n"
+        f"Language: {detect_language(f)}\n"
+        f"```{detect_language(f)}\n"
+        f"{f.read_text(encoding='utf-8')}\n"
+        f"```"
+        for f in existing
+    ]
+
     tree_section = (
-        "DIRECTORY TREE\n"
-        "===============\n\n"
-        "```text\n"
-        f"{tree_str}\n"
-        "```\n\n"
+        "DIRECTORY TREE\n===============\n\n```text\n"
+        f"{render_directory_tree(existing)}\n```\n\n"
     )
-    
-    return (
-        tree_section +
-        "REFERENCE FILES\n"
-        "===============\n\n"
-        + "\n---\n".join(blocks)
-        + "\n\n"
-        + prompt
-    )
+    files_section = "REFERENCE FILES\n===============\n\n" + "\n---\n".join(blocks)
+    return f"{tree_section}{files_section}\n\n{prompt}"
 
-def fill_template(template: str, mapping: dict) -> str:
-    out = template
-    for key, value in mapping.items():
-        out = out.replace("{{" + key + "}}", str(value))
-    return out
 
 # ---------------------------------------------------------------------------
-# Project Management
+# Project model
 # ---------------------------------------------------------------------------
 
+
+def slugify(name: str) -> str:
+    """Normalize *name* into a filesystem- and URL-safe slug."""
+    return re.sub(r"[^a-z0-9-]", "-", name.lower()).strip("-")
+
+
+@dataclass(slots=True)
+class ProjectManifest:
+    """Static, user-supplied configuration for a domain project.
+
+    Deliberately holds no "is stage X done" flags: completion is always
+    derived live from what actually exists on disk (see ``Stage.is_complete``),
+    so there is exactly one source of truth and it cannot drift out of sync.
+    """
+
+    domain: str
+    slug: str
+    description: str = ""
+    prefix: str = ""
+    entities: str = ""
+    relationships: str = ""
+    template_version: str = TEMPLATE_VERSION
+
+    @classmethod
+    def from_json(cls, text: str) -> ProjectManifest:
+        """Deserialize a manifest from JSON text, ignoring unknown keys."""
+        data = json.loads(text)
+        known = {f.name for f in cls.__dataclass_fields__.values()}  # type: ignore[attr-defined]
+        return cls(**{k: v for k, v in data.items() if k in known})
+
+    def to_json(self) -> str:
+        """Serialize this manifest to pretty-printed JSON."""
+        return json.dumps(asdict(self), indent=2)
+
+
+@dataclass(slots=True)
 class DomainProject:
-    def __init__(self, domain_name: str, base_dir: str = "projects", refs_dir: str = "references"):
-        self.raw_name = domain_name
-        self.slug = re.sub(r"[^a-z0-9-]", "-", domain_name.lower()).strip("-")
-        
-        self.project_dir = Path(base_dir) / self.slug
-        self.prompts_dir = self.project_dir / "prompts"
-        self.out_dir = self.project_dir / "out"
-        self.dump_file = self.project_dir / "dump.txt"
-        self.manifest_file = self.project_dir / "project.json"
-        
-        self.refs_dir = Path(refs_dir)
-        
-        self.expected_files = [
-            f"{self.slug}-schema-19c.sql",
-            f"{self.slug}-schema-26ai.sql",
-            f"{self.slug}-seed-data-19c.sql",
-            f"{self.slug}-seed-data-26ai.sql",
-            f"{self.slug}-schema-metadata.md",
-            f"{self.slug}-functional-requirements.md",
-            f"{self.slug}-blueprint.md"
-        ]
+    """Filesystem layout and persistence for a single domain project."""
 
-    def init_project(self, desc: str, prefix: str, entities: str, rels: str):
-        self.prompts_dir.mkdir(parents=True, exist_ok=True)
-        self.out_dir.mkdir(parents=True, exist_ok=True)
-        self.refs_dir.mkdir(parents=True, exist_ok=True) 
+    slug: str
+    base_dir: Path
+    refs_dir: Path
+
+    @classmethod
+    def from_name(cls, name: str, base_dir: Path, refs_dir: Path) -> DomainProject:
+        """Build a project handle from a free-form *name* (slugified)."""
+        return cls(slug=slugify(name), base_dir=base_dir, refs_dir=refs_dir)
+
+    @property
+    def project_dir(self) -> Path:
+        return self.base_dir / self.slug
+
+    @property
+    def prompts_dir(self) -> Path:
+        return self.project_dir / "prompts"
+
+    @property
+    def out_dir(self) -> Path:
+        return self.project_dir / "out"
+
+    @property
+    def dump_file(self) -> Path:
+        return self.project_dir / "dump.txt"
+
+    @property
+    def manifest_file(self) -> Path:
+        return self.project_dir / "project.json"
+
+    def exists(self) -> bool:
+        """Whether this project has already been initialized on disk."""
+        return self.manifest_file.exists()
+
+    def load_manifest(self) -> ProjectManifest | None:
+        """Load this project's manifest, or ``None`` if missing/corrupt."""
+        if not self.manifest_file.exists():
+            return None
+        try:
+            return ProjectManifest.from_json(self.manifest_file.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, TypeError) as exc:
+            logger.error("Corrupt project.json for '%s': %s", self.slug, exc)
+            return None
+
+    def save_manifest(self, manifest: ProjectManifest) -> None:
+        """Persist *manifest* to ``project.json``."""
+        self.manifest_file.write_text(manifest.to_json(), encoding="utf-8")
+
+    def init_project(self, manifest: ProjectManifest) -> None:
+        """Create the project's folder structure and write its manifest."""
+        for directory in (self.prompts_dir, self.out_dir, self.refs_dir):
+            directory.mkdir(parents=True, exist_ok=True)
         self.dump_file.touch(exist_ok=True)
-
-        manifest = {
-            "domain": self.raw_name,
-            "slug": self.slug,
-            "description": desc,
-            "prefix": prefix,
-            "entities": entities,
-            "relationships": rels,
-            "template_version": TEMPLATE_VERSION,
-            "stages": {
-                "prompts_created": True,
-                "dump_split": False,
-                "blueprint_prompt": False
-            }
-        }
         self.save_manifest(manifest)
 
-    def load_manifest(self) -> dict:
-        if self.manifest_file.exists():
-            return json.loads(self.manifest_file.read_text(encoding="utf-8"))
-        return {}
 
-    def save_manifest(self, data: dict):
-        self.manifest_file.write_text(json.dumps(data, indent=2), encoding="utf-8")
+def discover_projects(base_dir: Path) -> list[str]:
+    """List slugs of all initialized projects under *base_dir*."""
+    if not base_dir.exists():
+        return []
+    return sorted(
+        p.name for p in base_dir.iterdir()
+        if p.is_dir() and (p / "project.json").exists()
+    )
+
 
 # ---------------------------------------------------------------------------
-# CLI Commands
+# Pipeline stage table -- single source of truth for the whole pipeline
 # ---------------------------------------------------------------------------
 
-def cmd_create_prompts():
-    domain = input("Domain name:\n> ")
-    proj = DomainProject(domain)
-    
-    if proj.manifest_file.exists():
-        print(f"Project '{proj.slug}' already exists. Load settings and generate next prompts? (y/n)")
-        if input("> ").lower() != 'y': return
-        manifest = proj.load_manifest()
-        desc = manifest.get("description", "")
-        prefix = manifest.get("prefix", "")
-        entities = manifest.get("entities", "")
-        rels = manifest.get("relationships", "")
-    else:
-        desc = input("Description (e.g. Short-term rental marketplace...):\n> ")
-        prefix = input("Prefix (e.g. ABNB):\n> ")
-        entities = input("Entities (semicolon separated) [Leave blank for AI to design]:\n> ")
-        rels = input("Relationships (semicolon separated) [Leave blank for AI to design]:\n> ")
 
-    proj.init_project(desc, prefix, entities, rels)
+@dataclass(frozen=True, slots=True)
+class Stage:
+    """One step of the generation pipeline (DDL, seed data, docs, ...).
 
-    entities_formatted = "\n".join(f"- {e.strip()}" for e in entities.split(";") if e.strip())
-    if not entities_formatted.strip():
-        entities_formatted = DEFAULT_ENTITIES_TEXT
-        
-    rels_formatted = "\n".join(f"- {r.strip()}" for r in rels.split(";") if r.strip())
-    if not rels_formatted.strip():
-        rels_formatted = DEFAULT_RELS_TEXT
+    A stage's dependencies double as the reference files embedded into its
+    prompt, so there is one list per stage rather than two that could
+    disagree with each other.
+    """
 
-    mapping = {
-        "DOMAIN": desc,
-        "PREFIX": prefix.upper(),
-        "SLUG": proj.slug,
-        "ENTITIES": entities_formatted,
-        "RELATIONSHIPS": rels_formatted,
+    key: str
+    label: str
+    prompt_filename: str
+    template: str
+    output_filenames: tuple[str, ...]
+    dependency_specs: tuple[tuple[str, str], ...]  # (root, filename-template)
+
+    def dependencies(self, project: DomainProject) -> list[Path]:
+        roots = {"out": project.out_dir, "refs": project.refs_dir}
+        return [
+            roots[root] / name.format(slug=project.slug)
+            for root, name in self.dependency_specs
+        ]
+
+    def outputs(self, project: DomainProject) -> list[Path]:
+        return [
+            project.out_dir / name.format(slug=project.slug)
+            for name in self.output_filenames
+        ]
+
+    def is_complete(self, project: DomainProject) -> bool:
+        return all(path.exists() for path in self.outputs(project))
+
+    def prompt_path(self, project: DomainProject) -> Path:
+        return project.prompts_dir / self.prompt_filename
+
+    def is_prompt_generated(self, project: DomainProject) -> bool:
+        return self.prompt_path(project).exists()
+
+
+STAGES: tuple[Stage, ...] = (
+    Stage(
+        key="ddl",
+        label="Schema DDL",
+        prompt_filename="01_ddl_prompt.txt",
+        template=TEMPLATE_DDL,
+        output_filenames=("{slug}-schema-19c.sql", "{slug}-schema-26ai.sql"),
+        dependency_specs=(("refs", "order-entry-schema-19c.sql"),),
+    ),
+    Stage(
+        key="seed_data",
+        label="Seed Data",
+        prompt_filename="02_seed_data_prompt.txt",
+        template=TEMPLATE_SEED,
+        output_filenames=("{slug}-seed-data-19c.sql", "{slug}-seed-data-26ai.sql"),
+        dependency_specs=(
+            ("out", "{slug}-schema-19c.sql"),
+            ("refs", "order-entry-seed-data-19c.sql"),
+        ),
+    ),
+    Stage(
+        key="metadata",
+        label="Schema Metadata",
+        prompt_filename="03_schema_metadata_prompt.txt",
+        template=TEMPLATE_METADATA,
+        output_filenames=("{slug}-schema-metadata.md",),
+        dependency_specs=(
+            ("out", "{slug}-schema-19c.sql"),
+            ("refs", "order-entry-schema-metadata.md"),
+        ),
+    ),
+    Stage(
+        key="functional_requirements",
+        label="Functional Requirements",
+        prompt_filename="04_functional_requirements_prompt.txt",
+        template=TEMPLATE_FR,
+        output_filenames=("{slug}-functional-requirements.md",),
+        dependency_specs=(
+            ("out", "{slug}-schema-metadata.md"),
+            ("refs", "order-entry-functional-requirements.md"),
+            ("refs", "apex-fa-icons-allowlist.txt"),
+        ),
+    ),
+    Stage(
+        key="blueprint",
+        label="APEX Blueprint",
+        prompt_filename="05_blueprint_prompt.txt",
+        template=TEMPLATE_BLUEPRINT,
+        output_filenames=("{slug}-blueprint.md",),
+        dependency_specs=(
+            ("out", "{slug}-schema-metadata.md"),
+            ("out", "{slug}-functional-requirements.md"),
+            ("refs", "blueprint-template.md"),
+            ("refs", "apex-fa-icons-allowlist.txt"),
+        ),
+    ),
+)
+
+
+def build_template_mapping(manifest: ProjectManifest) -> dict[str, str]:
+    """Build the ``{{KEY}}`` -> value mapping shared by every stage template.
+
+    Each template only references the subset of keys it needs, so it is
+    simpler and more DRY to compute one superset mapping here than to build
+    a bespoke mapping per stage.
+    """
+    return {
+        "DOMAIN": manifest.description,
+        "PREFIX": manifest.prefix.upper(),
+        "SLUG": manifest.slug,
+        "ENTITIES": format_semicolon_list(manifest.entities, DEFAULT_ENTITIES_TEXT),
+        "RELATIONSHIPS": format_semicolon_list(manifest.relationships, DEFAULT_RELS_TEXT),
         "SEMANTIC_TYPES": ", ".join(DEFAULT_SEMANTIC_TYPES),
         "PATTERNS": ", ".join(DEFAULT_PATTERNS),
         "OUTPUT_PROTOCOL": OUTPUT_PROTOCOL,
-        "REFERENCE_NOTE": REFERENCE_NOTE
+        "REFERENCE_NOTE": REFERENCE_NOTE,
     }
 
-    print(f"\nEvaluating prompts for {proj.slug}...")
-    
-    pipeline_prompts = [
-        (
-            "01_ddl_prompt.txt", 
-            TEMPLATE_DDL, 
-            [proj.refs_dir / "order-entry-schema-19c.sql"]
-        ),
-        (
-            "02_seed_data_prompt.txt", 
-            TEMPLATE_SEED, 
-            [proj.out_dir / f"{proj.slug}-schema-19c.sql", proj.refs_dir / "order-entry-seed-data-19c.sql"]
-        ),
-        (
-            "03_schema_metadata_prompt.txt", 
-            TEMPLATE_METADATA, 
-            [proj.out_dir / f"{proj.slug}-schema-19c.sql", proj.refs_dir / "order-entry-schema-metadata.md"]
-        ),
-        (
-            "04_functional_requirements_prompt.txt", 
-            TEMPLATE_FR, 
-            [proj.out_dir / f"{proj.slug}-schema-metadata.md", proj.refs_dir / "order-entry-functional-requirements.md", proj.refs_dir / "apex-fa-icons-allowlist.txt"]
-        )
-    ]
 
-    generated_any = False
-    for filename, template_text, dependencies in pipeline_prompts:
-        missing_deps = [d.name for d in dependencies if not d.exists()]
-        
-        if missing_deps:
-            print(f"  [-] Skipping {filename} (Waiting for: {', '.join(missing_deps)})")
-        else:
-            prompt_content = embed_files(fill_template(template_text, mapping), dependencies)
-            (proj.prompts_dir / filename).write_text(prompt_content, encoding="utf-8")
-            print(f"  [✓] {filename}")
-            generated_any = True
+def generate_stage_prompt(stage: Stage, project: DomainProject, mapping: dict[str, str]) -> tuple[bool, str]:
+    """Attempt to write *stage*'s prompt file.
 
-    if generated_any:
-        print("\nNext step: Paste generated prompt(s) into AI, append responses to dump.txt, then select option 2.")
+    Returns ``(written, status_line)``. Regenerates unconditionally when
+    dependencies are satisfied, so re-running after new reference material
+    lands always refreshes the prompt.
+    """
+    deps = stage.dependencies(project)
+    missing = [d.name for d in deps if not d.exists()]
+    if missing:
+        return False, f"  [-] {stage.prompt_filename} (waiting for: {', '.join(missing)})"
+
+    content = embed_reference_files(fill_template(stage.template, mapping), deps)
+    stage.prompt_path(project).write_text(content, encoding="utf-8")
+    return True, f"  [\u2713] {stage.prompt_filename}"
+
+
+# ---------------------------------------------------------------------------
+# AI response dump parsing
+# ---------------------------------------------------------------------------
+
+_OUTPUT_BLOCK_RE = re.compile(
+    r'<OUTPUT_START\s+file="([^"]+)">\n(.*?)\n<OUTPUT_END>', re.DOTALL
+)
+_JSON_FENCE_RE = re.compile(r"^```json\n|\n```$")
+
+
+def _unwrap_block_content(raw: str) -> str:
+    """Recover the intended file content from one ``<OUTPUT_START>`` block.
+
+    AI responses are inconsistent about exactly how they wrap the required
+    ``{"content": "..."}`` JSON object (stray language labels, code fences,
+    literal ``\\n`` instead of real newlines), so this tries progressively
+    looser interpretations and falls back to the raw text untouched.
+    """
+    text = raw.strip()
+    if text.startswith("JSON\n"):
+        text = text[len("JSON\n"):].strip()
     else:
-        print("\nNo new prompts generated. Ensure you split your dump.txt to produce the missing dependencies!")
+        text = _JSON_FENCE_RE.sub("", text).strip()
 
-def cmd_split_dump():
-    domain = input("Domain slug:\n> ")
-    proj = DomainProject(domain)
-    
-    if not proj.dump_file.exists():
-        print(f"[!] dump.txt not found at {proj.dump_file}")
+    try:
+        parsed = json.loads(text)
+    except json.JSONDecodeError:
+        return text
+
+    if not (isinstance(parsed, dict) and "content" in parsed):
+        return text
+
+    content = parsed["content"]
+    if "\\n" in content:
+        content = content.replace("\\n", "\n")
+    return content
+
+
+def parse_dump_blocks(dump_text: str) -> dict[str, str]:
+    """Extract ``{filename: content}`` pairs from a raw AI response dump."""
+    return {
+        match.group(1).strip(): _unwrap_block_content(match.group(2))
+        for match in _OUTPUT_BLOCK_RE.finditer(dump_text)
+    }
+
+
+# ---------------------------------------------------------------------------
+# CLI actions (pure-ish: take a project + I/O, return/print results)
+# ---------------------------------------------------------------------------
+
+
+def action_generate_prompts(project: DomainProject, manifest: ProjectManifest) -> None:
+    """Generate every pipeline-stage prompt whose dependencies are ready."""
+    mapping = build_template_mapping(manifest)
+    print(f"\nEvaluating prompts for {project.slug}...")
+    any_written = False
+    for stage in STAGES:
+        written, status_line = generate_stage_prompt(stage, project, mapping)
+        print(status_line)
+        any_written = any_written or written
+
+    if any_written:
+        print(
+            "\nNext step: paste the generated prompt(s) into an AI, append "
+            "its response to dump.txt, then use 'Split dump.txt'."
+        )
+    else:
+        print(
+            "\nNo new prompts generated -- split dump.txt to produce the "
+            "missing dependencies, or check the 'waiting for' files above."
+        )
+
+
+def action_split_dump(project: DomainProject) -> None:
+    """Split ``dump.txt`` into individual files under ``out/``."""
+    if not project.dump_file.exists():
+        print(f"[!] dump.txt not found at {project.dump_file}")
         return
 
-    dump_text = proj.dump_file.read_text(encoding="utf-8")
-    pattern = re.compile(r'<OUTPUT_START\s+file="([^"]+)">\n(.*?)\n<OUTPUT_END>', re.DOTALL)
-    
-    blocks = {}
-    for match in pattern.finditer(dump_text):
-        filename = match.group(1).strip()
-        raw_content = match.group(2).strip()
-
-        # Strip explicit language/formatting fences sometimes added by AI
-        if raw_content.startswith("JSON\n"):
-            raw_content = raw_content[5:].strip()
-        elif raw_content.startswith("```json"):
-            raw_content = re.sub(r"^```json\n", "", raw_content)
-            raw_content = re.sub(r"\n```$", "", raw_content)
-            raw_content = raw_content.strip()
-
-        # Parse string safely
-        try:
-            parsed = json.loads(raw_content)
-            if isinstance(parsed, dict) and "content" in parsed:
-                content = parsed["content"]
-                # AI sometimes escapes literals literally like \\n instead of actual JSON newlines
-                if "\\n" in content:
-                    content = content.replace("\\n", "\n")
-                blocks[filename] = content
-            else:
-                blocks[filename] = raw_content
-        except json.JSONDecodeError:
-            # Fallback if the AI just gave raw text
-            blocks[filename] = raw_content
-
+    blocks = parse_dump_blocks(project.dump_file.read_text(encoding="utf-8"))
     if not blocks:
         print("[!] No <OUTPUT_START> blocks found in dump.txt.")
         return
 
-    print(f"\nExtracting to {proj.out_dir}:")
+    print(f"\nExtracting to {project.out_dir}:")
     for filename, content in blocks.items():
-        out_path = proj.out_dir / filename
-        out_path.write_text(content, encoding="utf-8")
-        print(f"  [✓] {filename}")
+        (project.out_dir / filename).write_text(content, encoding="utf-8")
+        print(f"  [\u2713] {filename}")
 
-    missing = [f for f in proj.expected_files if f not in blocks and not (proj.out_dir / f).exists()]
+    all_outputs = {name.format(slug=project.slug) for stage in STAGES for name in stage.output_filenames}
+    missing = sorted(
+        name for name in all_outputs
+        if name not in blocks and not (project.out_dir / name).exists()
+    )
     if missing:
-        print("\n[!] Missing expected files in out folder:")
-        for m in missing: print(f"  - {m}")
+        print("\n[!] Still missing expected output files:")
+        for name in missing:
+            print(f"  - {name}")
     else:
-        print(f"\nAll expected files present.")
-        manifest = proj.load_manifest()
-        if "stages" in manifest:
-            manifest["stages"]["dump_split"] = True
-            proj.save_manifest(manifest)
+        print("\nAll expected files present.")
 
-def cmd_generate_blueprint():
-    domain = input("Domain slug:\n> ")
-    proj = DomainProject(domain)
 
-    blueprint_refs = [
-        proj.out_dir / f"{proj.slug}-schema-metadata.md",
-        proj.out_dir / f"{proj.slug}-functional-requirements.md",
-        proj.refs_dir / "blueprint-prompt.md",
-        proj.refs_dir / "apex-fa-icons-allowlist.txt"
-    ]
-    
-    missing_deps = [d.name for d in blueprint_refs if not d.exists()]
-    if missing_deps:
-        print(f"\n[!] Cannot generate blueprint prompt. Waiting for: {', '.join(missing_deps)}")
-        return
+def action_status(project: DomainProject, manifest: ProjectManifest) -> None:
+    """Print prompt/output completion status for every pipeline stage."""
+    print(f"\nPipeline status: {manifest.domain}  ({project.slug})")
+    for stage in STAGES:
+        prompt_mark = "\u2713" if stage.is_prompt_generated(project) else " "
+        output_mark = "\u2713" if stage.is_complete(project) else " "
+        print(f"  [{prompt_mark}] {stage.label:<24} prompt   [{output_mark}] output")
 
-    print("\nPacking Blueprint Prompt...")
-    mapping = {
-        "SLUG": proj.slug,
-        "OUTPUT_PROTOCOL": OUTPUT_PROTOCOL,
-        "REFERENCE_NOTE": REFERENCE_NOTE
-    }
-    raw_task = fill_template(TEMPLATE_BLUEPRINT, mapping)
-    packed = embed_files(raw_task, blueprint_refs)
-    
-    out_file = proj.prompts_dir / "05_blueprint_prompt.txt"
-    out_file.write_text(packed, encoding="utf-8")
-    
-    print(f"  [✓] Created {out_file.relative_to(proj.project_dir.parent)}")
-    
-    manifest = proj.load_manifest()
-    if "stages" in manifest:
-        manifest["stages"]["blueprint_prompt"] = True
-        proj.save_manifest(manifest)
 
-def cmd_status():
-    domain = input("Domain slug:\n> ")
-    proj = DomainProject(domain)
-    
-    manifest = proj.load_manifest()
-    if not manifest:
-        print(f"[!] No project found for {proj.slug}")
-        return
+# ---------------------------------------------------------------------------
+# Interactive input helpers
+# ---------------------------------------------------------------------------
 
-    print(f"\nPipeline Status: {manifest.get('domain', proj.slug).capitalize()}")
-    stages = manifest.get("stages", {})
-    
-    ddl_ok = (proj.out_dir / f"{proj.slug}-schema-19c.sql").exists()
-    seed_ok = (proj.out_dir / f"{proj.slug}-seed-data-19c.sql").exists()
-    md_ok = (proj.out_dir / f"{proj.slug}-schema-metadata.md").exists()
-    fr_ok = (proj.out_dir / f"{proj.slug}-functional-requirements.md").exists()
-    
-    print(f"  [{'✓' if stages.get('prompts_created') else ' '}] Prompts configured")
-    print(f"  [{'✓' if ddl_ok else ' '}] DDL generated")
-    print(f"  [{'✓' if seed_ok else ' '}] Seed data generated")
-    print(f"  [{'✓' if md_ok and fr_ok else ' '}] Metadata & Requirements generated")
-    print(f"  [{'✓' if stages.get('blueprint_prompt') else ' '}] Blueprint prompt generated")
 
-def main():
+def prompt_new_manifest(name: str, slug: str) -> ProjectManifest:
+    """Interactively collect the fields needed to initialize a new project."""
+    description = input("Description (e.g. Short-term rental marketplace...):\n> ")
+    prefix = input("Prefix (e.g. ABNB):\n> ")
+    entities = input("Entities (semicolon separated) [blank = AI designs]:\n> ")
+    relationships = input("Relationships (semicolon separated) [blank = AI designs]:\n> ")
+    return ProjectManifest(
+        domain=name, slug=slug, description=description, prefix=prefix,
+        entities=entities, relationships=relationships,
+    )
+
+
+def choose_project(base_dir: Path, refs_dir: Path) -> tuple[DomainProject, ProjectManifest] | None:
+    """Interactively select an existing project or create a new one.
+
+    Listing known projects up front (rather than asking the user to
+    remember and retype a slug) removes an easy source of typos and is the
+    single point where the project used for the rest of the session is
+    fixed, so later menu actions no longer need to ask for it again.
+    """
+    existing = discover_projects(base_dir)
+    print("\nProjects:")
+    for i, slug in enumerate(existing, start=1):
+        print(f"  {i}. {slug}")
+    print("  n. New project")
+    print("  q. Quit")
+
+    choice = input("\nSelect a project: ").strip().lower()
+    if choice == "q":
+        return None
+    if choice == "n":
+        name = input("Domain name:\n> ").strip()
+        if not name:
+            print("[!] Domain name is required.")
+            return choose_project(base_dir, refs_dir)
+        project = DomainProject.from_name(name, base_dir, refs_dir)
+        if project.exists():
+            print(f"[!] Project '{project.slug}' already exists -- loading it instead.")
+            manifest = project.load_manifest()
+        else:
+            manifest = prompt_new_manifest(name, project.slug)
+            project.init_project(manifest)
+        assert manifest is not None
+        return project, manifest
+
+    try:
+        slug = existing[int(choice) - 1]
+    except (ValueError, IndexError):
+        print("[!] Invalid selection.")
+        return choose_project(base_dir, refs_dir)
+
+    project = DomainProject(slug=slug, base_dir=base_dir, refs_dir=refs_dir)
+    manifest = project.load_manifest()
+    if manifest is None:
+        print(f"[!] Could not load project '{slug}'.")
+        return choose_project(base_dir, refs_dir)
+    return project, manifest
+
+
+def run_project_menu(project: DomainProject, manifest: ProjectManifest) -> None:
+    """Run the action menu for a single, already-selected project."""
     while True:
-        print("\n" + "="*35)
-        print(" Domain Generation Pipeline")
-        print("="*35)
-        print("1. Create/Update domain prompt package")
+        print(f"\n{'=' * 40}\n Project: {project.slug}\n{'=' * 40}")
+        print("1. Generate/update prompts")
         print("2. Split AI dump.txt into output files")
-        print("3. Generate blueprint prompt")
-        print("4. Pipeline status")
-        print("5. Exit")
-        
+        print("3. Show status")
+        print("4. Back to project list")
         choice = input("\nChoice: ").strip()
-        
-        if choice == '1': cmd_create_prompts()
-        elif choice == '2': cmd_split_dump()
-        elif choice == '3': cmd_generate_blueprint()
-        elif choice == '4': cmd_status()
-        elif choice == '5': break
-        else: print("Invalid choice.")
+
+        if choice == "1":
+            action_generate_prompts(project, manifest)
+        elif choice == "2":
+            action_split_dump(project)
+        elif choice == "3":
+            action_status(project, manifest)
+        elif choice == "4":
+            return
+        else:
+            print("Invalid choice.")
+
+
+def run_interactive(base_dir: Path, refs_dir: Path) -> None:
+    """Top-level interactive loop: pick a project, then act on it."""
+    while True:
+        selection = choose_project(base_dir, refs_dir)
+        if selection is None:
+            return
+        run_project_menu(*selection)
+
+
+# ---------------------------------------------------------------------------
+# Non-interactive CLI (automation-friendly)
+# ---------------------------------------------------------------------------
+
+
+def _load_project_or_exit(args: argparse.Namespace) -> tuple[DomainProject, ProjectManifest]:
+    project = DomainProject(slug=slugify(args.slug), base_dir=args.base_dir, refs_dir=args.refs_dir)
+    manifest = project.load_manifest()
+    if manifest is None:
+        print(f"[!] No project found for '{args.slug}' under {args.base_dir}", file=sys.stderr)
+        raise SystemExit(1)
+    return project, manifest
+
+
+def cli_create(args: argparse.Namespace) -> None:
+    project = DomainProject.from_name(args.name, args.base_dir, args.refs_dir)
+    if project.exists() and not args.force:
+        print(f"[!] Project '{project.slug}' already exists (use --force to overwrite config).", file=sys.stderr)
+        raise SystemExit(1)
+    manifest = ProjectManifest(
+        domain=args.name, slug=project.slug, description=args.description or "",
+        prefix=args.prefix or "", entities=args.entities or "", relationships=args.relationships or "",
+    )
+    project.init_project(manifest)
+    print(f"Initialized project '{project.slug}' at {project.project_dir}")
+    action_generate_prompts(project, manifest)
+
+
+def cli_generate(args: argparse.Namespace) -> None:
+    action_generate_prompts(*_load_project_or_exit(args))
+
+
+def cli_split(args: argparse.Namespace) -> None:
+    action_split_dump(_load_project_or_exit(args)[0])
+
+
+def cli_status(args: argparse.Namespace) -> None:
+    action_status(*_load_project_or_exit(args))
+
+
+def cli_list(args: argparse.Namespace) -> None:
+    for slug in discover_projects(args.base_dir):
+        print(slug)
+
+
+def build_arg_parser() -> argparse.ArgumentParser:
+    """Construct the top-level argument parser and its subcommands."""
+    parser = argparse.ArgumentParser(
+        prog="domain_pipeline",
+        description="Domain Project Generator CLI -- orchestrates AI prompts, dumps, and project validation.",
+    )
+    parser.add_argument("--base-dir", type=Path, default=Path("projects"), help="Root folder for domain projects (default: ./projects)")
+    parser.add_argument("--refs-dir", type=Path, default=Path("references"), help="Shared example/reference folder (default: ./references)")
+    parser.add_argument("-v", "--verbose", action="store_true", help="Enable debug logging")
+
+    subparsers = parser.add_subparsers(dest="command")
+
+    create = subparsers.add_parser("create", help="Create a new project and generate its first prompts")
+    create.add_argument("name", help="Domain name, e.g. 'Airbnb clone'")
+    create.add_argument("--description", help="Domain description")
+    create.add_argument("--prefix", help="Schema prefix, e.g. ABNB")
+    create.add_argument("--entities", help="Semicolon-separated entity list")
+    create.add_argument("--relationships", help="Semicolon-separated relationship list")
+    create.add_argument("--force", action="store_true", help="Reinitialize even if the project already exists")
+    create.set_defaults(func=cli_create)
+
+    generate = subparsers.add_parser("generate", help="Generate/update prompts for an existing project")
+    generate.add_argument("slug", help="Project slug")
+    generate.set_defaults(func=cli_generate)
+
+    split = subparsers.add_parser("split", help="Split dump.txt into output files")
+    split.add_argument("slug", help="Project slug")
+    split.set_defaults(func=cli_split)
+
+    status = subparsers.add_parser("status", help="Show pipeline status for a project")
+    status.add_argument("slug", help="Project slug")
+    status.set_defaults(func=cli_status)
+
+    subparsers.add_parser("list", help="List known projects").set_defaults(func=cli_list)
+
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """CLI entry point. Runs a subcommand if given, else the interactive menu."""
+    parser = build_arg_parser()
+    args = parser.parse_args(argv)
+    logging.basicConfig(level=logging.DEBUG if args.verbose else logging.WARNING, format="%(levelname)s: %(message)s")
+
+    if getattr(args, "func", None) is None:
+        run_interactive(args.base_dir, args.refs_dir)
+        return 0
+
+    args.func(args)
+    return 0
+
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
