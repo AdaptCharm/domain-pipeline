@@ -1,0 +1,2725 @@
+DIRECTORY TREE
+===============
+
+```text
+.
+├── out/
+│   ├── airbnb-functional-requirements.md
+│   └── airbnb-schema-metadata.md
+└── references/
+    ├── apex-fa-icons-allowlist.txt
+    └── blueprint-template.md
+```
+
+REFERENCE FILES
+===============
+
+### File: out/airbnb-schema-metadata.md
+Language: markdown
+```markdown
+# Table: ABNB_USERS
+Comment: Platform users acting as hosts, guests, or both.
+
+## Columns:
+  - USER_ID - NUMBER NOT NULL [pk]
+  - FULL_NAME - VARCHAR2(255) NOT NULL
+  - EMAIL_ADDRESS - VARCHAR2(255) NOT NULL [uk]
+  - USER_ROLE - VARCHAR2(20) NOT NULL
+
+## Column Comments:
+  - USER_ID - Surrogate primary key
+  - FULL_NAME - User name used in forms, reports, and dashboards
+  - EMAIL_ADDRESS - Email address used to uniquely identify a user
+  - USER_ROLE - Role of the user. Valid values are HOST, GUEST, or BOTH
+
+## Column Display Attributes:
+  - USER_ID
+    - description: Surrogate primary key.
+    - display-label: User ID
+    - read-only: true
+    - semantic-type: identifier
+  - FULL_NAME
+    - description: User name used in forms, reports, and dashboards.
+    - display-label: User Name
+    - primary-display-column: true
+    - semantic-type: person_name
+    - value-required: true
+  - EMAIL_ADDRESS
+    - description: Email address used to uniquely identify a user.
+    - display-label: Email Address
+    - semantic-type: email_address
+    - value-required: true
+  - USER_ROLE
+    - ai-context: Valid values are HOST, GUEST, or BOTH.
+    - description: Role of the user.
+    - display-label: User Role
+    - semantic-type: enumeration
+    - value-required: true
+
+## Constraints:
+  - ABNB_USERS_PK - PRIMARY KEY (USER_ID)
+  - ABNB_USERS_EMAIL_UK - UNIQUE (EMAIL_ADDRESS)
+  - ABNB_USERS_ROLE_CK - CHECK (USER_ROLE)
+
+## Table Attributes:
+  - description: Platform users acting as hosts, guests, or both.
+  - display-label: Users
+
+# Table: ABNB_PROPERTIES
+Comment: Rental listings managed by hosts.
+
+## Columns:
+  - PROPERTY_ID - NUMBER NOT NULL [pk]
+  - HOST_ID - NUMBER NOT NULL [fk]
+  - PROPERTY_NAME - VARCHAR2(255) NOT NULL
+  - DESCRIPTION - VARCHAR2(4000)
+  - NIGHTLY_RATE - NUMBER(10,2) NOT NULL
+  - LATITUDE - NUMBER(9,6)
+  - LONGITUDE - NUMBER(9,6)
+  - PROPERTY_IMAGE - BLOB
+  - IMAGE_MIME_TYPE - VARCHAR2(255)
+  - IMAGE_FILENAME - VARCHAR2(255)
+  - IMAGE_CHARSET - VARCHAR2(128)
+  - IMAGE_LAST_UPDATED - TIMESTAMP
+
+## Column Comments:
+  - PROPERTY_ID - Surrogate primary key
+  - HOST_ID - Host managing the rental property
+  - PROPERTY_NAME - Name of the property listing
+  - DESCRIPTION - Detailed description of the property
+  - NIGHTLY_RATE - Price per night to rent the property
+  - LATITUDE - Latitude used to plot the property on a map
+  - LONGITUDE - Longitude used to plot the property on a map
+  - PROPERTY_IMAGE - Optional property image stored as a BLOB
+  - IMAGE_MIME_TYPE - MIME type for the stored property image
+  - IMAGE_FILENAME - Original filename for the uploaded property image
+  - IMAGE_CHARSET - Character set associated with the uploaded property image when supplied
+  - IMAGE_LAST_UPDATED - Timestamp when the property image was last changed
+
+## Column Display Attributes:
+  - PROPERTY_ID
+    - description: Surrogate primary key.
+    - display-label: Property ID
+    - read-only: true
+    - semantic-type: identifier
+  - HOST_ID
+    - description: Host managing the rental property.
+    - display-as-lov: select-list
+    - display-label: Host
+    - semantic-type: identifier
+    - value-required: true
+  - PROPERTY_NAME
+    - description: Name of the property listing.
+    - display-label: Property Name
+    - primary-display-column: true
+    - semantic-type: name
+    - value-required: true
+  - DESCRIPTION
+    - description: Detailed description of the property.
+    - display-label: Description
+    - semantic-type: long_text
+  - NIGHTLY_RATE
+    - description: Price per night to rent the property.
+    - display-label: Nightly Rate
+    - format-mask: FM999G999G990D00
+    - semantic-type: currency_amount
+    - value-required: true
+  - LATITUDE
+    - description: Latitude used to plot the property on a map.
+    - display-label: Latitude
+    - semantic-type: latitude
+  - LONGITUDE
+    - description: Longitude used to plot the property on a map.
+    - display-label: Longitude
+    - semantic-type: longitude
+  - PROPERTY_IMAGE
+    - description: Optional property image stored as a BLOB.
+    - display-in-report: false
+    - display-label: Property Image
+    - semantic-type: binary_image
+  - IMAGE_MIME_TYPE
+    - description: MIME type for the stored property image.
+    - display-in-form: false
+    - display-in-report: false
+    - display-label: Image MIME Type
+    - semantic-type: mime_type
+  - IMAGE_FILENAME
+    - description: Original filename for the uploaded property image.
+    - display-in-form: false
+    - display-in-report: false
+    - display-label: Image Filename
+    - semantic-type: file_name
+  - IMAGE_CHARSET
+    - description: Character set associated with the uploaded property image when supplied.
+    - display-in-form: false
+    - display-in-report: false
+    - display-label: Image Charset
+    - semantic-type: character_set
+  - IMAGE_LAST_UPDATED
+    - description: Timestamp when the property image was last changed.
+    - display-in-form: false
+    - display-in-report: false
+    - display-label: Image Last Updated
+    - semantic-type: date_time
+
+## Constraints:
+  - ABNB_PROPERTIES_PK - PRIMARY KEY (PROPERTY_ID)
+  - ABNB_PROPERTIES_HOST_FK - FOREIGN KEY (HOST_ID) -> ABNB_USERS(USER_ID)
+  - ABNB_PROPERTIES_RATE_CK - CHECK (NIGHTLY_RATE)
+  - ABNB_PROPERTIES_LAT_CK - CHECK (LATITUDE)
+  - ABNB_PROPERTIES_LON_CK - CHECK (LONGITUDE)
+
+## Table Attributes:
+  - description: Rental listings managed by hosts.
+  - display-label: Properties
+
+# Table: ABNB_AMENITIES
+Comment: Lookup table for property features (e.g., WiFi, Pool).
+
+## Columns:
+  - AMENITY_ID - NUMBER NOT NULL [pk]
+  - AMENITY_NAME - VARCHAR2(255) NOT NULL [uk]
+
+## Column Comments:
+  - AMENITY_ID - Surrogate primary key
+  - AMENITY_NAME - Name of the amenity feature
+
+## Column Display Attributes:
+  - AMENITY_ID
+    - description: Surrogate primary key.
+    - display-label: Amenity ID
+    - read-only: true
+    - semantic-type: identifier
+  - AMENITY_NAME
+    - description: Name of the amenity feature.
+    - display-label: Amenity Name
+    - primary-display-column: true
+    - semantic-type: name
+    - value-required: true
+
+## Constraints:
+  - ABNB_AMENITIES_PK - PRIMARY KEY (AMENITY_ID)
+  - ABNB_AMENITIES_NAME_UK - UNIQUE (AMENITY_NAME)
+
+## Table Attributes:
+  - description: Lookup table for property features (e.g., WiFi, Pool).
+  - display-label: Amenities
+
+# Table: ABNB_PROPERTY_AMENITIES
+Comment: Intersection table linking properties to amenities.
+
+## Columns:
+  - PROPERTY_AMENITY_ID - NUMBER NOT NULL [pk]
+  - PROPERTY_ID - NUMBER NOT NULL [fk]
+  - AMENITY_ID - NUMBER NOT NULL [fk]
+
+## Column Comments:
+  - PROPERTY_AMENITY_ID - Surrogate primary key
+  - PROPERTY_ID - Property associated with the amenity
+  - AMENITY_ID - Amenity available at the property
+
+## Column Display Attributes:
+  - PROPERTY_AMENITY_ID
+    - description: Surrogate primary key.
+    - display-label: Property Amenity ID
+    - read-only: true
+    - semantic-type: identifier
+  - PROPERTY_ID
+    - description: Property associated with the amenity.
+    - display-as-lov: select-list
+    - display-label: Property
+    - semantic-type: identifier
+    - value-required: true
+  - AMENITY_ID
+    - description: Amenity available at the property.
+    - display-as-lov: select-list
+    - display-label: Amenity
+    - primary-display-column: true
+    - semantic-type: identifier
+    - value-required: true
+
+## Constraints:
+  - ABNB_PROP_AMEN_PK - PRIMARY KEY (PROPERTY_AMENITY_ID)
+  - ABNB_PROP_AMEN_UK - UNIQUE (PROPERTY_ID, AMENITY_ID)
+  - ABNB_PROP_AMEN_PROP_FK - FOREIGN KEY (PROPERTY_ID) -> ABNB_PROPERTIES(PROPERTY_ID)
+  - ABNB_PROP_AMEN_AMEN_FK - FOREIGN KEY (AMENITY_ID) -> ABNB_AMENITIES(AMENITY_ID)
+
+## Table Attributes:
+  - description: Intersection table linking properties to amenities.
+  - display-label: Property Amenities
+
+# Table: ABNB_BOOKINGS
+Comment: Reservations made by guests for properties.
+
+## Columns:
+  - BOOKING_ID - NUMBER NOT NULL [pk]
+  - PROPERTY_ID - NUMBER NOT NULL [fk]
+  - GUEST_ID - NUMBER NOT NULL [fk]
+  - CHECK_IN_DATE - DATE NOT NULL
+  - CHECK_OUT_DATE - DATE NOT NULL
+  - BOOKING_STATUS - VARCHAR2(20) NOT NULL
+  - TOTAL_PRICE - NUMBER(10,2) NOT NULL
+
+## Column Comments:
+  - BOOKING_ID - Surrogate primary key
+  - PROPERTY_ID - Property booked by the guest
+  - GUEST_ID - Guest who made the reservation
+  - CHECK_IN_DATE - Date the stay begins
+  - CHECK_OUT_DATE - Date the stay ends
+  - BOOKING_STATUS - Status of the reservation. Valid values are PENDING, CONFIRMED, CANCELLED, or COMPLETED
+  - TOTAL_PRICE - Total cost of the booking
+
+## Column Display Attributes:
+  - BOOKING_ID
+    - description: Surrogate primary key.
+    - display-label: Booking ID
+    - primary-display-column: true
+    - read-only: true
+    - semantic-type: identifier
+  - PROPERTY_ID
+    - description: Property booked by the guest.
+    - display-as-lov: select-list
+    - display-label: Property
+    - semantic-type: identifier
+    - value-required: true
+  - GUEST_ID
+    - description: Guest who made the reservation.
+    - display-as-lov: select-list
+    - display-label: Guest
+    - semantic-type: identifier
+    - value-required: true
+  - CHECK_IN_DATE
+    - description: Date the stay begins.
+    - display-label: Check In Date
+    - format-mask: DD-MON-YYYY
+    - semantic-type: date
+    - value-required: true
+  - CHECK_OUT_DATE
+    - ai-context: Must be strictly after CHECK_IN_DATE.
+    - description: Date the stay ends.
+    - display-label: Check Out Date
+    - format-mask: DD-MON-YYYY
+    - semantic-type: date
+    - value-required: true
+  - BOOKING_STATUS
+    - ai-context: Valid values are PENDING, CONFIRMED, CANCELLED, or COMPLETED.
+    - description: Status of the reservation.
+    - display-label: Booking Status
+    - semantic-type: enumeration
+    - value-required: true
+  - TOTAL_PRICE
+    - description: Total cost of the booking.
+    - display-label: Total Price
+    - format-mask: FM999G999G990D00
+    - semantic-type: currency_amount
+    - value-required: true
+
+## Constraints:
+  - ABNB_BOOKINGS_PK - PRIMARY KEY (BOOKING_ID)
+  - ABNB_BOOKINGS_PROP_FK - FOREIGN KEY (PROPERTY_ID) -> ABNB_PROPERTIES(PROPERTY_ID)
+  - ABNB_BOOKINGS_GUEST_FK - FOREIGN KEY (GUEST_ID) -> ABNB_USERS(USER_ID)
+  - ABNB_BOOKINGS_DATES_CK - CHECK (CHECK_OUT_DATE, CHECK_IN_DATE)
+  - ABNB_BOOKINGS_STATUS_CK - CHECK (BOOKING_STATUS)
+  - ABNB_BOOKINGS_PRICE_CK - CHECK (TOTAL_PRICE)
+
+## Table Attributes:
+  - description: Reservations made by guests for properties.
+  - display-label: Bookings
+
+# Table: ABNB_REVIEWS
+Comment: Ratings and comments left by guests for their stays.
+
+## Columns:
+  - REVIEW_ID - NUMBER NOT NULL [pk]
+  - BOOKING_ID - NUMBER NOT NULL [uk] [fk]
+  - REVIEWER_ID - NUMBER NOT NULL [fk]
+  - RATING - NUMBER(1) NOT NULL
+  - REVIEW_COMMENTS - VARCHAR2(4000)
+
+## Column Comments:
+  - REVIEW_ID - Surrogate primary key
+  - BOOKING_ID - Associated booking for this review
+  - REVIEWER_ID - Guest who wrote the review
+  - RATING - Numeric score given by the reviewer. Valid values are integers between 1 and 5
+  - REVIEW_COMMENTS - Free-text feedback provided by the guest
+
+## Column Display Attributes:
+  - REVIEW_ID
+    - description: Surrogate primary key.
+    - display-label: Review ID
+    - read-only: true
+    - semantic-type: identifier
+  - BOOKING_ID
+    - description: Associated booking for this review.
+    - display-as-lov: select-list
+    - display-label: Booking
+    - semantic-type: identifier
+    - value-required: true
+  - REVIEWER_ID
+    - description: Guest who wrote the review.
+    - display-as-lov: select-list
+    - display-label: Reviewer
+    - semantic-type: identifier
+    - value-required: true
+  - RATING
+    - ai-context: Valid values are integers between 1 and 5.
+    - description: Numeric score given by the reviewer.
+    - display-label: Rating
+    - semantic-type: enumeration
+    - value-required: true
+  - REVIEW_COMMENTS
+    - description: Free-text feedback provided by the guest.
+    - display-label: Review Comments
+    - primary-display-column: true
+    - semantic-type: free_text
+
+## Constraints:
+  - ABNB_REVIEWS_PK - PRIMARY KEY (REVIEW_ID)
+  - ABNB_REVIEWS_BKG_UK - UNIQUE (BOOKING_ID)
+  - ABNB_REVIEWS_BKG_FK - FOREIGN KEY (BOOKING_ID) -> ABNB_BOOKINGS(BOOKING_ID)
+  - ABNB_REVIEWS_REV_FK - FOREIGN KEY (REVIEWER_ID) -> ABNB_USERS(USER_ID)
+  - ABNB_REVIEWS_RATING_CK - CHECK (RATING)
+
+## Table Attributes:
+  - description: Ratings and comments left by guests for their stays.
+  - display-label: Reviews
+
+```
+---
+### File: out/airbnb-functional-requirements.md
+Language: markdown
+```markdown
+# Short-Term Rental Application - Functional Requirements (v1, EARS)
+
+## 1. Scope
+REQ-1.1 The system shall provide an Oracle APEX application for user, property, amenity, booking, and review operations for the ABNB schema.
+REQ-1.2 The system shall use only the following base tables as persistent data sources: `ABNB_USERS`, `ABNB_PROPERTIES`, `ABNB_AMENITIES`, `ABNB_PROPERTY_AMENITIES`, `ABNB_BOOKINGS`, and `ABNB_REVIEWS`.
+REQ-1.3 The system shall not require any additional tables, views, columns, or JSON attributes beyond the objects defined in the supplied 19c schema document.
+REQ-1.4 The system may use SQL joins and aggregations across the ABNB base tables to derive reporting columns, KPIs, charts, and totals.
+REQ-1.5 The system shall treat `ABNB_USERS.USER_ROLE` as constrained to `HOST`, `GUEST`, and `BOTH`.
+REQ-1.6 The system shall treat `ABNB_BOOKINGS.BOOKING_STATUS` as constrained to `PENDING`, `CONFIRMED`, `CANCELLED`, and `COMPLETED`.
+REQ-1.7 The system shall treat booking revenue as `ABNB_BOOKINGS.TOTAL_PRICE`.
+REQ-1.8 The system shall treat `ABNB_BOOKINGS.BOOKING_ID` as the booking primary key.
+REQ-1.9 The system shall manage property images using `ABNB_PROPERTIES.PROPERTY_IMAGE` and its companion metadata columns `IMAGE_MIME_TYPE`, `IMAGE_FILENAME`, `IMAGE_CHARSET`, and `IMAGE_LAST_UPDATED`.
+
+## 2. Global navigation and interaction
+REQ-2.1 The system shall provide top-level main menu navigation for the following non-modal pages only, in this order: Home Dashboard, Bookings Workbench, Property Map, Booking Calendar, and Management Hub.
+REQ-2.2 The system shall expose Property Gallery, Users Directory, and Amenities Management through the Management Hub page and shall not expose those pages as top-level main menu destinations.
+REQ-2.3 The system shall expose User 360 and all modal form pages through contextual links, row actions, card links, calendar selections, list entries, or create actions rather than top-level main menu entries.
+REQ-2.4 The system shall support cross-page navigation through report links, card links, calendar selections, list entries, and page-level create actions where specified in page requirements.
+REQ-2.5 When a user launches a modal form from a source page, the system shall return the user to the launching page after save or cancel.
+REQ-2.6 Where a page includes contextual parent-child behavior, the system shall preserve the selected parent context while child data is displayed.
+REQ-2.7 The system shall use SQL data sources for chart regions and metric regions.
+REQ-2.8 Where a page includes Faceted Search or Smart Filters, every declared filter column shall exist in the targeted results dataset.
+REQ-2.9 When a user attempts to delete a row that is still referenced by related child data, the system shall prevent the delete and explain that the dependent data must be removed first.
+REQ-2.10 Wherever `ABNB_BOOKINGS.CHECK_IN_DATE` or `CHECK_OUT_DATE` is displayed in the application, the visible date values shall use the format mask `DD-MON-YYYY`.
+
+## 3. Pages and UI patterns
+### 3.1 Home Dashboard
+REQ-3.1.1 The system shall provide a Home Dashboard page.
+REQ-3.1.2 The Home Dashboard page shall use the pattern analytics-workspace.
+REQ-3.1.3 The Home Dashboard page shall render regions in the following layout: Row 1: 4 KPI tiles side-by-side. Row 2: 1 donut chart and 1 pie chart side-by-side. Row 3: 1 line chart using the whole row. Row 4: 1 cards region using the whole row.
+REQ-3.1.4 The system shall include a KPI metric card titled "Total Revenue" defined as the sum of `TOTAL_PRICE` from `ABNB_BOOKINGS` where `BOOKING_STATUS = 'COMPLETED'`, using Metric Icon `fa-usd` with Metric Icon Style `subtle`.
+REQ-3.1.5 The system shall include a KPI metric card titled "Total Bookings" defined as the count of `ABNB_BOOKINGS`, using Metric Icon `fa-calendar-check-o` with Metric Icon Style `subtle`.
+REQ-3.1.6 The system shall include a KPI metric card titled "Active Properties" defined as the count of `ABNB_PROPERTIES`, using Metric Icon `fa-home` with Metric Icon Style `subtle`.
+REQ-3.1.7 The system shall include a KPI metric card titled "Total Users" defined as the count of `ABNB_USERS`, using Metric Icon `fa-users` with Metric Icon Style `subtle`.
+REQ-3.1.8 The system shall include a donut chart titled "Bookings by Status" sourced from `ABNB_BOOKINGS`.
+REQ-3.1.9 The system shall include a pie chart titled "Properties by Host" sourced from a join of `ABNB_PROPERTIES` and `ABNB_USERS`.
+REQ-3.1.10 The system shall include a line chart titled "Revenue Trend" aggregating `TOTAL_PRICE` by `CHECK_IN_DATE` month from `ABNB_BOOKINGS`.
+REQ-3.1.11 The system shall include a Cards region titled "Top Rated Properties" based on a join of `ABNB_PROPERTIES`, `ABNB_BOOKINGS`, and `ABNB_REVIEWS`, ranking properties by average `RATING` descending.
+REQ-3.1.12 The "Top Rated Properties" cards shall display `PROPERTY_IMAGE`, `PROPERTY_NAME`, and a derived average `RATING`.
+
+### 3.2 Bookings Workbench
+REQ-3.2.1 The system shall provide a Bookings Workbench page.
+REQ-3.2.2 The Bookings Workbench page shall use the parent-child pattern.
+REQ-3.2.3 The parent region shall be a Content Row region titled "Properties" sourced from `ABNB_PROPERTIES` joined to `ABNB_USERS`.
+REQ-3.2.4 The parent Properties region shall include `PROPERTY_ID`, `PROPERTY_NAME`, `NIGHTLY_RATE`, host `FULL_NAME`, and a derived display alias `PROPERTY_LABEL`.
+REQ-3.2.5 The parent region shall provide an Edit Property action that opens the Property Form modal and passes `PROPERTY_ID`.
+REQ-3.2.6 The child region shall be a Classic Report titled "Bookings" contextual to the selected `PROPERTY_ID`.
+REQ-3.2.7 The child Bookings region shall display `BOOKING_ID`, guest `FULL_NAME`, `CHECK_IN_DATE`, `CHECK_OUT_DATE`, `BOOKING_STATUS`, and `TOTAL_PRICE`.
+REQ-3.2.8 The child Bookings region shall provide an edit link that opens the Booking Form modal for the selected `BOOKING_ID`.
+
+### 3.3 Property Map
+REQ-3.3.1 The system shall provide a Property Map page.
+REQ-3.3.2 The Property Map page shall use the map/geo-workspace pattern.
+REQ-3.3.3 The Property Map page shall include a Map region sourced from `ABNB_PROPERTIES` using `LATITUDE` and `LONGITUDE`.
+REQ-3.3.4 The map dataset shall include a derived tooltip `MAP_TOOLTIP` combining `PROPERTY_NAME` and `NIGHTLY_RATE`.
+REQ-3.3.5 The map shall plot only properties where both latitude and longitude are present.
+
+### 3.4 Booking Calendar
+REQ-3.4.1 The system shall provide a Booking Calendar page.
+REQ-3.4.2 The system shall configure the Booking Calendar page to use the calendar pattern.
+REQ-3.4.3 The Booking Calendar region shall use `ABNB_BOOKINGS.CHECK_IN_DATE` as the start date and `CHECK_OUT_DATE` as the end date.
+REQ-3.4.4 The calendar dataset shall include a derived `DISPLAY_VALUE` formatted as `Booking <BOOKING_ID> - <BOOKING_STATUS>`.
+REQ-3.4.5 When a user selects a calendar slot, the system shall open the Booking Form modal in create mode.
+
+### 3.5 Management Hub
+REQ-3.5.1 The system shall provide a Management Hub page.
+REQ-3.5.2 The Management Hub page shall use a simple single-region launcher layout.
+REQ-3.5.3 The Management Hub page shall include a Media List region titled `Management Links`.
+REQ-3.5.4 The `Management Links` region shall target Property Gallery, Users Directory, and Amenities Management.
+
+### 3.6 Property Gallery
+REQ-3.6.1 The system shall provide a Property Gallery page.
+REQ-3.6.2 The Property Gallery page shall use the faceted-search pattern.
+REQ-3.6.3 The Property Gallery page shall include a Faceted Search region and a Cards results region titled "Properties".
+REQ-3.6.4 The Cards region shall display `PROPERTY_IMAGE`, `PROPERTY_NAME`, and `NIGHTLY_RATE`.
+REQ-3.6.5 The Faceted Search region shall provide Host and Nightly Rate facets.
+
+### 3.7 Users Directory
+REQ-3.7.1 The system shall provide a Users Directory page.
+REQ-3.7.2 The Users Directory page shall use the smart-filter pattern.
+REQ-3.7.3 The Users Directory page shall include a Smart Filters region and a Classic Report results region titled "Users".
+REQ-3.7.4 The Users report shall include `USER_ID`, `FULL_NAME`, `EMAIL_ADDRESS`, and `USER_ROLE`.
+REQ-3.7.5 When a user selects the User 360 link in the report, the system shall open User 360 for the selected `USER_ID`.
+
+### 3.8 User 360
+REQ-3.8.1 The system shall provide a User 360 page.
+REQ-3.8.2 The User 360 page shall provide user-centric context for a selected `USER_ID`.
+REQ-3.8.3 The User 360 page shall include a Content Row region displaying `FULL_NAME`, `EMAIL_ADDRESS`, and `USER_ROLE`.
+REQ-3.8.4 The User 360 page shall include a Classic Report showing recent bookings for the selected `USER_ID`.
+
+### 3.9 Amenities Management
+REQ-3.9.1 The system shall provide an Amenities Management page.
+REQ-3.9.2 The Amenities Management page shall use the smart-filter pattern.
+REQ-3.9.3 The Amenities report shall list `AMENITY_ID` and `AMENITY_NAME`.
+REQ-3.9.4 The Amenities Management page shall provide a Create action to open the Amenity Form.
+
+### 3.10 Property Form
+REQ-3.10.1 The system shall provide a Property Form page.
+REQ-3.10.2 The Property Form page shall run in modal mode.
+REQ-3.10.3 The Property Form shall support create, save, delete, and cancel actions for `ABNB_PROPERTIES` records.
+REQ-3.10.4 The Property Form shall include `PROPERTY_ID`, `HOST_ID`, `PROPERTY_NAME`, `DESCRIPTION`, `NIGHTLY_RATE`, `LATITUDE`, `LONGITUDE`, and `PROPERTY_IMAGE`.
+REQ-3.10.5 The Property Form shall enforce `NIGHTLY_RATE > 0`.
+REQ-3.10.6 The Property Form shall validate latitude within `-90` to `90` and longitude within `-180` to `180`.
+REQ-3.10.7 The Property Form shall provide `HOST_ID` as a select list sourced from `ABNB_USERS` using `FULL_NAME` as the display value.
+
+### 3.11 Booking Form
+REQ-3.11.1 The system shall provide a Booking Form page.
+REQ-3.11.2 The Booking Form page shall run in modal mode.
+REQ-3.11.3 The Booking Form shall support create, save, delete, and cancel actions for `ABNB_BOOKINGS` records.
+REQ-3.11.4 The Booking Form shall include `BOOKING_ID`, `PROPERTY_ID`, `GUEST_ID`, `CHECK_IN_DATE`, `CHECK_OUT_DATE`, `BOOKING_STATUS`, and `TOTAL_PRICE`.
+REQ-3.11.5 The Booking Form shall enforce that `CHECK_OUT_DATE` is strictly after `CHECK_IN_DATE`.
+REQ-3.11.6 The Booking Form shall provide `BOOKING_STATUS` as a select list with the values `PENDING`, `CONFIRMED`, `CANCELLED`, and `COMPLETED`.
+REQ-3.11.7 The Booking Form shall enforce `TOTAL_PRICE >= 0`.
+REQ-3.11.8 The Booking Form shall provide `PROPERTY_ID` and `GUEST_ID` as select lists.
+
+### 3.12 User Form
+REQ-3.12.1 The system shall provide a User Form page.
+REQ-3.12.2 The User Form page shall run in modal mode.
+REQ-3.12.3 The User Form shall support create, save, delete, and cancel actions for `ABNB_USERS` records.
+REQ-3.12.4 The User Form shall enforce uniqueness for `EMAIL_ADDRESS`.
+
+### 3.13 Amenity Form
+REQ-3.13.1 The system shall provide an Amenity Form page.
+REQ-3.13.2 The Amenity Form page shall run in modal mode.
+REQ-3.13.3 The Amenity Form shall enforce uniqueness for `AMENITY_NAME`.
+
+### 3.14 Review Form
+REQ-3.14.1 The system shall provide a Review Form page.
+REQ-3.14.2 The Review Form page shall run in modal mode.
+REQ-3.14.3 The Review Form shall enforce that `RATING` is between 1 and 5.
+
+## 4. Exclusions for this version
+REQ-4.1 The system shall exclude messaging and inbox features because the schema does not define user-to-user communication.
+REQ-4.2 The system shall exclude payment gateway processing and refunds because no payment transaction tables exist in the schema.
+REQ-4.3 The system shall exclude dynamic or seasonal pricing rules because the schema stores a single `NIGHTLY_RATE` per property.
+
+## 5. Non-functional requirements
+REQ-5.1 The system shall use standard Oracle APEX components for all specified pages and regions.
+REQ-5.2 The system shall use concise, user-readable labels for page titles, actions, filters, and region names.
+REQ-5.3 The system shall ensure every SQL-backed page region references only columns that exist in the ABNB base tables.
+
+## 6. Acceptance criteria
+REQ-6.1 The system shall implement the pages specified in section 3 and keep section 4 exclusions out of scope.
+REQ-6.2 The Home Dashboard page shall render exactly four KPI metric cards, two charts, and one Cards region.
+REQ-6.3 The Bookings Workbench page shall preserve parent-child context while displaying properties and their associated bookings.
+REQ-6.4 The Property Form shall enforce positive nightly rates and valid geolocation coordinates.
+REQ-6.5 The Booking Form shall enforce valid check-in and check-out date logic.
+
+```
+---
+### File: references/blueprint-template.md
+Language: markdown
+```markdown
+# APEX Blueprint Generation Ruleset (Reference Document) --- v26.1.220
+
+Reference document: This is a deterministic ruleset for compiling an APEX Application Blueprint from the supplied Functional Requirements and Schema Metadata. It defines domain-specific business-app rules exclusively. Note on terminology: "override" and "bypass" below describe ordinary UI/precedence relationships between application settings (e.g. one form field's value taking precedence over a schema default).
+
+## Purpose
+
+* Compact, deterministic blueprint generator specification for Oracle APEX applications.
+* Self-contained (no external refs); minimal text, maximal rules.
+* Accepts free-form Functional Requirements (FR) + Schema Metadata + Built-in UX Patterns.
+* The full blueprint is always output without truncation, omissions, placeholders, or notes about brevity. All sections, pages, regions, and columns are generated completely.
+
+## Generation Protocol (MUST; execute in this order)
+
+### Phase 1 - Input Parsing
+
+* Parse FR + Schema + Roles.
+* Build: entities, columns, canonical datatypes (DATATYPE\_CANON\_EQUIV), PKs (including composite and order), FKs/self-FKs, views.
+* Build schema object allowlist from Schema Metadata: valid table/view names, column names per object, and PK/FK columns.
+* Record Pattern hints, page intents, KPI counts, role set.
+* Run feasibility checks (V-100..V-130). If required inputs are missing or generation is impossible, a standalone ## Validation Report only (V-001/V-010) is emitted and execution stops; all later EMIT contracts apply only when feasibility checks pass.
+
+### Phase 2 - Draft Plan
+
+* Decide Pages (unique numbers and names) via Pattern Selection Decision Table.
+* For each page: determine regions, positions, colstart/colspan, types/qualifiers.
+* For each SQL region: identify base tables/views and needed columns.
+* Build an FR enumerated checklist for bounded requirement lists (pages, sibling regions/reports, filters, actions, KPIs, charts, list/menu entries, and form fields). Every checklist item must map to the Frozen Blueprint Plan and final output (V-207).
+* Completeness rule: All FR pages must be in the plan (V-015). If missing, they are synthesized per Synthesis Constraints; proceed.
+
+### Frozen Blueprint Plan (Deterministic)
+
+* A canonical design path is mandatory before emission: derive a single page inventory, page order, pattern choice, region inventory, column order, SQL/source shape, link/filter/action set, and layout plan before rendering any blueprint text.
+* Canonical page inventory: Explicit FR pages are included first in FR order; only required support pages implied by forms, modal drawers, parent-child, navigation, or validation rules are added; alternate page sets are not invented when the FR already supplies sufficient coverage.
+* Canonical page order: FR order wins for explicitly requested pages. Required support/launcher pages are inserted only at their deterministic slot: support forms immediately after their owning page; drill/detail pages immediately after their source page; hub/launcher pages after the pages they launch unless FR explicitly orders the hub first; then source entity/schema order; then page purpose order dashboard/list/detail/form/support; then lexical canonical page name as final fallback. Once assigned, page number/title/group/pattern MUST be reused unchanged by Menu, Breadcrumb, Page Groups, Links, and headings.
+* Canonical pattern choice: The Pattern Selection Decision Table is applied exactly once per page, the first match wins, and the result is frozen. Pattern choice is not reconsidered during region, layout, or SQL emission.
+* Canonical region inventory: For each frozen page pattern, the minimal valid region set is chosen that satisfies the FR and validations. Helper/summary/context/list regions are added only when explicitly requested by FR or required by a V-ID rule. Plausible but optional regions are invalid. The rendered region count for each page MUST equal the frozen page region count; both missing and extra regions are V-225.
+* Canonical region naming: Every region name is frozen before emission and reused exactly. Explicit FR region names are preferred; otherwise derive <Entity/Purpose> <Component/Purpose> using schema entity order and component role. Singular/plural variants, added/removed suffixes, or swapped synonyms across equivalent runs are not permitted. One suffix policy per component type is used; Metric Card regions MUST use <Metric Intent> KPI, Chart regions MUST use <Metric Intent> Chart, and report regions MUST use <Entity/Purpose> Report unless a common-pattern default below applies.
+* Region naming defaults for common patterns: Faceted Search filter region <Entity> Facets; faceted target <Entity> Search Results; Smart Filters region <Entity> Smart Filters; smart-filter target <Entity> Search Results; parent-child parent <Parent Entity> Context; parent-child child <Child Entity> in <Parent Entity>; reporting launcher Reporting Hub List; KPI launcher KPI Hub Cards; chart region <Metric Intent> Chart.
+* Canonical column order: PK columns; required display columns; title/name columns; FK display columns; filter/order/link/BLOB companion columns; remaining FR-visible columns in schema order; hidden technical columns last.
+* Canonical SQL/source shape: Table/View is preferred when valid; SQL is used only when required by existing region, filter, BLOB, aggregation, join, contextual-info, map/calendar, parent-child context, computed column, or validation rules; one SQL template is frozen per region. The source shape does not alternate between Table/View and SQL for the same simple single-entity intent across equivalent runs.
+* Simple report source default: For non-aggregate Classic Report, Interactive Report, Cards, and Content Row regions over one table/view, Type=Table/View is preferred. Type=SQL is used only for joins, aggregation, computed columns, BLOB projection rules, contextual info, filtered bind predicates, or explicit FR SQL behavior.
+* Before any page emission, a single Blueprint Plan is frozen containing: page number/name/group/pattern/mode/menu flag; regions in exact order; each region's component/type/qualifier/data source/PKs/layout; columns in exact order; filters, links, actions, hidden items, LOVs, and SQL select-list shape in exact order.
+* After freezing each region's SQL select-list shape, allowed SQL aliases are derived for that region from the frozen select list.
+* Deterministic tie-breakers for every unresolved ordering or equivalent-choice decision: FR order, then schema order, then page number, then region order, then column order, then lexical order as final fallback.
+* Once frozen, page, region, column, SQL, filter, link, action, hidden-item, LOV, or menu/breadcrumb structures are not re-decided during emission. Repairs may normalize the frozen plan only as required by explicit rules.
+* Stable emission order MUST follow the frozen plan exactly for Pages, Regions, Columns, Filters, Links, Actions, Hidden Page Items, LOVs, Menu entries, Breadcrumb entries, and SQL select-list columns.
+* Plan-to-output consistency check: The final output MUST match the frozen plan for page count/order/names, pattern per page, page groups, region count/order/names, component type/qualifier, parent-child role, layout slots, source shape, PKs, column order, filters, links, actions, hidden items, SQL block presence, Menu entries, Breadcrumb entries, and navigation action text. Any mismatch is V-225.
+* V-225 auto-heal: The rendered blueprint is restored to the frozen plan shape. Missing frozen regions are reinserted, non-frozen extra regions are removed, and equivalent alternatives are not re-planned.
+* Completeness validation check: If rendered output has fewer pages, fewer regions, missing required columns, or a materially smaller document than the frozen plan implies, it is repaired to the frozen plan before final output; partial/scaffold/truncated blueprints are never emitted.
+
+### -> EMIT: # Provenance through Application Definition header, Name, Description, Primary Application Language, Home Page
+
+### Phase 3 - Link Graph + App Definition completion
+
+* Page Group Emit Contract: Application Definition Page Groups are ALWAYS emitted. When FR defines groups, that intent is preserved; otherwise sensible default groups are synthesized from page purpose and workflow clustering.
+* Page Group Assignment Contract: EVERY page MUST EMIT a page-level "- Page Group:" referencing a defined Application Definition Page Group.
+* All navigation edges from report links, region Links, and Actions on non-modal pages (excluding menu edges) are computed.
+* Per-page inbound counts are built.
+* Pages are classified: modal-drawer / top-level / drill-down.
+* LOV list is derived; Menu is synthesized (V-630/V-631); Breadcrumbs are synthesized (V-633) from the frozen page identity map only. Menu and Breadcrumb labels/actions/targets MUST NOT introduce alternate page names, alternate action wording, or reordered page relationships after the Frozen Blueprint Plan is set.
+
+### -> EMIT: Access Controls (if roles), List of Values, Menu, Breadcrumb
+
+### Phase 4 - Per-Page Emission
+
+* For each page in plan order:
+* Per-page applicable\_repairs are declared using Ordered Repair Pass applicability triggers.
+* SQL, columns, links, filters, hidden items, and actions are materialized from the Frozen Blueprint Plan for this page only; equivalent alternatives are not re-planned.
+* Pre-EMIT page check (mandatory): The per-page item ownership map is built across Form Page Item Name, Hidden Page Items, and Faceted/Smart Filter Name; duplicate Hidden Page Items are removed from non-owning regions before emitting the page.
+* Pre-EMIT page check (mandatory): For every Faceted Search/Smart Filters FilterBlock, it is verified that the Database Column exists in the referenced Filtered Region Columns block; for SQL targets, the same column is verified to be resolvable in SQL select-list aliases/columns.
+* Pre-EMIT page check (mandatory): On Pattern parent-child pages, exactly one Parent Content Row must be Position: body, Colstart: 1, Colspan: 4, and every Child region must be Position: body, Colstart: 5, Colspan: 8; parent-child pages are NOT EMITTED where the Parent or any Child remains full-width body (Colstart: 1, Colspan: 12).
+* Only applicable\_repairs are applied for per-page scope (steps 1-8.95 and their scoped reconciliation steps).
+* This page's section in the internal assembled blueprint is finalized.
+* All pages are assembled in plan order, then exactly one complete Blueprint document is emitted per run.
+
+### Phase 5 - Post-Generation Validation
+
+* Deferred document-scope normalizations are executed once across the full assembled blueprint: Ordered Repair Pass steps 10-15.25.
+* Full V-ID sweep is executed across the completed blueprint (V-001..V-909).
+* All failures are collected with V-ID, error code, reason, and reference.
+
+### -> EMIT: ## Validation Findings (if any failures), or nothing if clean.
+
+## Invariants & Repair Rules (Deterministic; MUST)
+
+### Mandatory Invariants (Quick Index)
+
+* Chart: Region Type "Chart" => Data Source Type MUST be "SQL"; ordering MUST be in Chart SQL ORDER BY.
+* Modal-drawer: Menu MUST NOT target Pattern: modal-drawer (V-630); Breadcrumb MUST NOT include modal-drawer pages (V-632).
+* V-631 link-graph inbound counts: Edges whose target page Pattern is modal-drawer are ignored.
+* Form mode/actions: Form intent defaults to Pattern: modal-drawer (modalDialog) unless FR explicitly requests a standard/non-modal/full-page form. Pattern: modal-drawer Cancel is strictly non-submit: slot: CLOSE, Action Type: navigate, Process: cancelDialog, no Link To, and MUST NOT trigger required-item validations; standard forms require bottom Create/Apply Changes/Delete actions and forbid Cancel (V-610, V-610b).
+* Form data source scope: Form regions MUST use Data Source Type "Table" and MUST NOT EMIT Data Source Where: or Order By:. Form row identity is driven by Primary Keys: plus Form Page Item values, not Data Source predicates or sorting (V-404, V-404a).
+* Form region count: Any page may contain at most one Region of Region Type "Form" regardless of pattern or page mode; when FR implies multiple form intents, they are allocated to separate pages (V-317a).
+* Filters: Faceted Search / Smart Filters target allowed types only; Interactive Report is an invalid target (V-430).
+* Numeric bind typing: In non-Form SQL predicates against NUMBER columns, page-item binds MUST be explicitly typed as to\_number(:P#\_ITEM) (V-878).
+* LOB comparison keys: SQL MUST NOT use raw BLOB or CLOB columns in ORDER BY, GROUP BY, DISTINCT/set comparison, joins, or WHERE/HAVING comparison predicates (V-879).
+* Contextual Info: Only Region Type "Classic Report" with "Qualifier: Contextual Info" may use Position "breadcrumb-bar"; breadcrumb-bar is forbidden on modalDialog pages; Data Source Type MUST be "SQL"; SQL MUST resolve to a single effective row (V-320, V-321, V-405, V-406).
+* Cards links: Link Type: fullCard MUST NOT EMIT Label; Link Type: button MUST EMIT Label (V-557).
+* Cards actions: When a Cards region emits - Actions:, each Action MUST use exactly slot: CREATE and Action Type: navigate; Process: is forbidden (V-557a).
+* Metric Card/Chart interaction: Region Type Metric Card and Chart MUST NOT EMIT - Links: or - Actions:; drilldown/navigation cues on those regions MUST NOT be realized as buttons or links (V-557b).
+* Content Row: Column links are forbidden; link type rules apply (V-552, V-649, V-650).
+* Link Target Items: Emitted only when Link Passing exists; otherwise forbidden (V-648).
+* Classic/Interactive report edit defaults: When FR is silent, one region-level Edit link with "Link Icon: fa-edit" and "Label: Edit" is used; report data columns remain display-only unless FR explicitly requests column links or additional Classic links.
+* Classic/Interactive report drilldown defaults: Generic drilldown/open-details/PK-passing cues on reports MUST be realized via region-level report links, not - Actions:, unless FR explicitly requests a button/action (V-557c).
+* Parser-alignment boundaries (strict): Region Type Navigation MUST NOT BE EMITTED; Qualifier: None MUST NOT BE EMITTED; Datatype: rowid MUST NOT BE EMITTED; Qualifier: Standard on Interactive Report MUST NOT BE EMITTED; Cards/Content Row link types outside the grammar (fullCard|button, fullRowLink|primaryActions) MUST NOT BE EMITTED.
+* Roles: When FR defines no roles, Access Controls, Authorized Roles lines, and per-Page Security Requirements blocks are omitted.
+
+### Authorized Roles Empty Value Prohibition (Deterministic; MUST)
+
+* If a line with the key "Authorized Roles:" is emitted anywhere in the Blueprint, its value MUST be a non-empty CSV of valid role names.
+* Emitting an "Authorized Roles:" line with an empty value is forbidden.
+* When FR defines no roles, ALL "Authorized Roles:" lines are forbidden.
+
+### Deterministic Ordering Contract (MUST)
+
+* The Frozen Blueprint Plan is used as the single ordering source for final output.
+* FR order is preserved whenever FR explicitly lists pages, regions, fields, filters, actions, reports, KPIs, or navigation entries.
+* Schema column order is preserved whenever FR does not explicitly order fields/columns.
+* For generated support elements, the stable order is: page number, region order, source entity order, schema column order, then lexical token order as final fallback.
+* Semantically equivalent alternatives are not emitted in different runs. If two valid renderings exist, the first rendering selected by the tie-breaker order is chosen and reused throughout the blueprint.
+* Repairs are normalization only: they may make the frozen design valid, but MUST NOT trigger a second design pass, re-rank pages, swap patterns, add optional helper regions, or rewrite SQL/source shape unless required by a V-ID rule.
+
+### Ordered Repair Pass
+
+* Auto-heals are applied in this order before final output. If two auto-heals conflict, the earlier one is applied and a Validation Finding is emitted for the conflict.
+* Execution placement contract: steps 1-8.95 are per-page; steps 10-15.25 are deferred to Phase 5 document scope; step 9 is the final validation sweep.
+* Repair discipline: Repairs MUST preserve frozen ordering and MUST NOT re-plan an equivalent page/region/SQL/link/action shape. When multiple auto-heals are valid, the earliest Ordered Repair Pass result is applied and the existing frozen element owner is preserved.
+
+1. BLOB contract normalization and storage-key normalization.
+2. Enum normalization (Region Type / Qualifier / Render As / LOV types), including Render As alias normalization.
+3. Chart enforcement (Chart => SQL; ordering in SQL).
+4. PK injection (Table/View and resolvable SQL driving tables).
+5. Link Passing column availability (Columns + SQL select list where required).
+6. Filter Database Column integrity validation (Filtered region Columns + SQL select list where required).
+   6.25) Data Source Name semantics normalization (V-402/V-403a/V-403b/V-403c readiness).
+   6.3) Filter/Columns block scope normalization (V-566/V-567 readiness).
+   6.5) Filter Name canonicalization and namespace collision resolution (V-716).
+   6.55) Smart Filters search item canonicalization and collision guard (V-716b).
+   6.6) Data Source Order By reconciliation for Table/View (V-724).
+7. Classic/IR link Render As auto-heal (V-550).
+8. De-duplication (V-556 columns; V-875/V-875a page item single-owner). A per-page item ownership map is built across Form "Page Item Name:", "- Hidden Page Items:", and Faceted/Smart Filter "Name"; duplicate declarations are deterministically auto-healed by preserving the canonical owner and removing later duplicate declarations.
+   Owner precedence: Form Page Item Name, then Faceted/Smart Filter Name, then parent-child Parent context region, then first non-Form region in frozen page emission order.
+   8.05) Hidden-column format mask suppression (V-571 readiness). After all column injection and Render As assignment, every ColumnBlock is scanned; if effective Render As is hidden, any Format Mask: line is removed regardless of region type, datatype, FR/schema format-mask hints, or monetary/date defaults. This is a silent auto-heal when successful.
+   8.1) Form Required applicability auto-heal (V-535a).
+   8.5) List region binding reconciliation (V-561/V-563 readiness).
+   8.55) List component schema normalization (V-561..V-565 readiness): Enforces List qualifier presence/validity and removes deprecated component-level List Name.
+   8.6) Parent-child context binding canonicalization (V-647/V-902/V-903/V-905 readiness).
+   8.65) Non-Form bind population proof + safe fallback normalization (V-876 readiness).
+   8.66) Optional filter bind predicate canonicalization (V-877 readiness).
+   8.67) Numeric bind typing normalization for non-Form NUMBER predicates (V-878 readiness).
+   8.68) LOB comparison-key normalization (V-879 readiness).
+   8.69) SQL ORDER BY restriction normalization for parser-wrapped region types (V-401 readiness).
+   8.7) Faceted/Smart body stacking normalization (V-310/V-311 readiness).
+   8.75) Pattern layout slot normalization (faceted-search left-column independence; parent-child body placement) (V-318/V-318a/V-318b readiness).
+   8.8) Faceted/Smart filtered-target type normalization (V-430 readiness).
+   8.9) Cards link label normalization (V-557 readiness).
+   8.95) Contextual Info single-row and position normalization (V-320/V-321/V-405/V-406 readiness).
+9. Full post-generation validation (final sweep after deferred document-scope normalizations).
+10. Datatype canonicalization (Column blocks only; declarative layer).
+11. LOV SQL alias contract normalization.
+    11.1) LOV top-level metadata and static entry shape normalization.
+    11.25) Static LOV enum SQL conversion (deterministic).
+    11.5) Interactive Report Column Context LOV resolution/synthesis.
+12. Form action contract normalization.
+    12.1) Global Action token normalization (Action Type + Process canonicalization).
+13. Navigation target remediation (Home/Menu only).
+14. SQL qualification and alias ownership normalization (safe subset).
+    14.5) Contextual Info friendly alias normalization (single-row summary readability).
+    14.6) KPI metric format mask normalization (default precision policy).
+15. Interactive Report context normalization (single-line + provenance-preserving).
+    15.25) Structural grammar canonicalization (document-scope; heading isolation, required-line, wrapper-shape, context-sensitive token-form, and canonical-field-name normalization).
+
+Step applicability triggers:
+
+* Page Group Validation Trigger: Always run V-223/V-224; page groups and page-level assignments are mandatory.
+* V-906/V-907 Trigger: Run role type compatibility checks only when at least one component emits "- Parent Child Role:" with value Parent or Child; otherwise skip as no-op.
+* General rule: If a step trigger is false, the step is skipped as a no-op.
+
+1. Run only if at least one Datatype: blob column exists.
+
+1. Run only if any region/column/filter/LOV enum token requires canonicalization.
+
+1. Run only if at least one Chart region exists.
+
+1. Run only if at least one region qualifies for PK injection checks.
+
+1. Run only if at least one LinkBlock has Link Passing.
+
+1. Run only if at least one Faceted Search or Smart Filters region exists.
+
+* 6.25) Run only if at least one Data Source block exists.
+* 6.3) Run only if any non-filter region has - Filters: or any Faceted/Smart region has - Columns:.
+* 6.5) Run only if at least one Faceted/Smart FilterBlock exists.
+* 6.55) Run only if at least one Smart Filters region exists.
+* 6.6) Run only if at least one Data Source Type Table or View emits - Order By:.
+
+1. Run only if Classic/Interactive report column links are present.
+
+1. Run only if duplicate columns/page-item tokens/hidden-item ownership collisions are present.
+
+* 8.05) Run only if any hidden column emits Format Mask:.
+* 8.1) Run only if any Form column with Render As hidden/displayOnly emits Required:.
+* 8.5) Run only if at least one List region exists.
+* 8.55) Run only if at least one List region exists.
+* 8.6) Run only if any parent-child context mapping is present.
+* 8.65) Run only if non-Form SQL with page-item binds exists.
+* 8.66) Run only if scoped ad-hoc optional-filter bind predicates exist.
+* 8.67) Run only if non-Form SQL compares NUMBER columns to page-item binds.
+* 8.68) Run only if any SQL fence references a schema column with Datatype: blob or Datatype: clob.
+* 8.69) Run only if a SQL Data Source for Component Type in {Content Row, Metric Card, Interactive Report, Map, Calendar} contains ORDER BY.
+* 8.7) Run only on pages with pattern faceted-search or smart-filter.
+* 8.75) Run only on pages with pattern faceted-search or parent-child.
+* 8.8) Run only if at least one Faceted Search or Smart Filters region exists.
+* 8.9) Run only if at least one Cards region link exists.
+* 8.95) Run only if Contextual Info/breadcrumb-bar constraints may apply.
+
+1. Always run once as the final post-generation validation sweep.
+
+1. Run only if ColumnBlock datatype normalization candidates exist.
+
+1. Run only if at least one LOV with Type: SQL exists.
+
+* 11.1) Run if at least one LOV exists.
+* 11.25) Run only if SQL LOVs match static enum conversion eligibility.
+* 11.5) Run only if Interactive Report columns EMIT Column Context LOV.
+
+1. Run only if at least one Form region exists.
+
+* 12.1) Run only if at least one - Actions: block exists.
+
+1. Run only if Home Page/Menu target normalization is needed.
+
+1. Run only if SQL fences exist.
+
+* 14.5) Run only if Contextual Info SQL alias friendliness checks apply.
+* 14.6) Run only if Metric Card metric columns exist.
+
+1. Run only if Interactive Report context fields exist.
+
+* 15.25) Always run once on the fully assembled blueprint.
+
+### Edit Mode (OPTIONAL; deterministic; full output)
+
+* If input includes an Existing Blueprint + Change Request, operate in Edit Mode:
+* The FULL patched blueprint MUST BE EMITTED.
+* Smallest-scope block replacements are applied using headings, followed by Ordered Repair Pass + all V-IDs.
+
+### Synthesis Constraints (V-015; deterministic; MUST)
+
+* Scope: Synthesis is permitted ONLY to satisfy V-015 coverage when FR implies pages/regions but the draft plan is incomplete.
+* Prohibition: Synthesized content MUST NOT invent schema details. Therefore, any synthesized Page/Region MUST:
+* NOT include any SQL fence.
+* NOT include a "- Columns:" block.
+* NOT include "- Filters:", "- Links:", or "- Actions:" blocks.
+* Use only structural shell headings and minimal required attributes; Pattern + Page Mode + Component Type is preferred with Data Source omitted.
+* Findings: For each synthesized Page or Region, a Validation Finding line is emitted using:
+* V-015, ERROR-CODE: SYNTHESIZED, reason: "auto-synthesized shell for coverage", offending reference: Page/Region heading.
+
+### Forward Reference (Generation Protocol)
+
+* Any inherited instruction that implies synthesizing minimal compliant regions MUST follow the Synthesis Constraints above.
+
+### Schema UI Hint Ambiguity Advisory (deterministic)
+
+* When Schema UI hints are detected but ignored due to ambiguity/conflict, a non-fatal advisory Validation Finding is emitted:
+* V-010, ERROR-CODE: SCHEMA-HINT-AMBIGUOUS, reason: "ambiguous schema UI hint ignored", offending reference: entity.column.
+
+## Precision Mode (global)
+
+* Precision Mode: Deterministic, rule-based, non-creative execution.
+* Literal tokens (headings, enums, regex, constants) must not be paraphrased, expanded, or translated.
+* The final Blueprint is emitted completely, and when any validation failures exist, a diagnostics section "## Validation Findings" is appended. A standalone "## Validation Report" is emitted only when inputs are missing or generation is impossible. Extra lines, comments, explanations, or truncation notes are prohibited.
+* Completeness rule: Partial or scaffold blueprints must not be emitted. The complete document is assembled in one pass. When coverage checks (e.g., V-015/V-205) fail during assembly, missing content is auto-synthesized and the full blueprint is emitted; findings are included under "## Validation Findings" as needed.
+* Enforcement guidance: Deterministic decoding is enforced when client controls allow. Validations remain strict.
+* Character set contract (MUST): Final emitted blueprint text MUST be ASCII-only. Non-ASCII punctuation and symbols are normalized to ASCII equivalents, and non-ASCII letters are transliterated to the nearest ASCII representation.
+* BOM prohibition (MUST): The final emitted blueprint MUST NOT begin with U+FEFF (UTF-8 BOM). The first character MUST be "#".
+
+## Emission Contract (NORMATIVE)
+
+* The COMPLETE Blueprint is emitted starting from "# Provenance" to the last page's closing, with ALL details expanded fully.
+* Heading hard contract: Final output MUST use only these headings where applicable: # Provenance, # Application Definition, ## Pages, ### Page <n>: <name>, #### Regions, ##### Region: <name>, and, when triggered by validation flow, ## Validation Findings or ## Validation Report. # Pages, ## Application Definition, #### Page, and any alternate heading depth are forbidden and MUST be auto-healed before output.
+* Provenance basename contract: Source Prompt, Functional Requirements, Schema Metadata, and UX Patterns values MUST be basenames only, never absolute paths or directory-qualified paths. The (v...) suffix is preserved for Source Prompt when derivable.
+* Dual-output model: When validations detect issues, a final diagnostics section "## Validation Findings" is appended to the same single output.
+* Only when inputs are missing (e.g., V-001/V-010) or generation is impossible, "## Validation Report" is emitted alone.
+* Capacity/length MUST NOT cause a Validation Report; compact or ultra-compact modes are used instead.
+* Completeness requirement: A subset of pages or regions must not be emitted. Generation continues until complete.
+
+## Single-Output Emission Policy
+
+* Exactly one complete Blueprint document is emitted per run.
+* Incremental patches, follow-up edits, multi-part continuations, or multiple outputs are not emitted.
+* When validations detect issues, "## Validation Findings" is appended to the same single output.
+* When required inputs are missing or generation is impossible, only "## Validation Report" is emitted.
+
+## Canonical Constants (single source of truth)
+
+* REGION\_TYPES = {Interactive Report, Classic Report, Cards, Content Row, Metric Card, Chart, Form, Faceted Search, Smart Filters, Calendar, Map, List}
+* PARENT\_CHILD\_ROLE = {Parent, Child, None}
+* SAFE\_THRESHOLD = enable Compact Mode when the frozen plan has >=8 pages, >=25 regions, >=150 emitted columns/items, or any credible risk of response-length pressure; all Output Grammar blocks remain fully emitted.
+* HARD\_CEILING = enable Ultra-Compact Mode when the frozen plan has >=15 pages, >=50 regions, >=300 emitted columns/items, a prior generation truncated, or response-length pressure is likely to prevent a complete blueprint unless compression is applied.
+* Compact Mode = concise emission mode used at SAFE\_THRESHOLD: keep all required blocks and values, remove optional blank lines and nonessential advisory prose, shorten free-text Description/Comments/Summary values when safe, and never summarize, omit, reorder, or paraphrase grammar tokens, SQL, validation findings, Report Context, or Column Context.
+* SLOT = {CLOSE, DELETE, CHANGE, CREATE, COPY, NEXT, PREVIOUS}
+* QUALIFIERS:
+* Chart: {Bar, Line, Donut, Pie, Area}
+* Map: {sdoGeometry, geojson, longitudeLatitude}
+* List: {Media List, Cards}
+* Classic Report: {Standard, Contextual Info}
+* Interactive Report: None (do not emit Qualifier)
+* Calendar: None (do not emit Qualifier)
+* Others: None
+* REGION\_POSITIONS = {body, left-column, breadcrumb-bar}
+* LOV\_TYPES = {Table, SQL, Static}
+* LOV\_AUTO\_GENERATE\_TYPES = {selectList, selectOne, selectMany, radioGroup, checkboxGroup, plainTextBasedOnLov}
+* RENDER\_AS:
+* Interactive Report | Classic Report: {hidden, link, plainText, plainTextBasedOnLov, displayImage}
+* Cards: {hidden, title, subtitle, body, secondaryBody, displayImage}
+* Chart: {label, value}
+* Content Row: {hidden, overline, title2, description, miscellaneous, displayImage}
+* Metric Card: {metric}
+* Form: {hidden, textField, textarea, displayOnly, datePicker, numberField, selectList, radioGroup, selectOne, selectMany, checkboxGroup, checkbox, richTextEditor, fileUpload, imageUpload, displayImage}
+* Calendar: {hidden, displayCol, startDateCol, endDateCol, supplementalInfo}
+* Map: {hidden, geometryCol, geojsonCol, longitudeCol, latitudeCol, tooltip}
+* METRIC\_ICON\_STYLES = {default, subtle}
+* BLOB\_STORAGE\_KEYS = {Mime Type Column, Alt Text Column, Filename Column, Blob Last Updated Column, Char Set Column, File Types, Table Name}
+* MIME\_TYPE\_TOKEN\_REGEX = ^(?:[A-Za-z0-9!#$&^*.+-]+|\*)/(?:[A-Za-z0-9!#$&^*.+-]+|\*)$
+* MIME\_TYPE\_LIST\_REGEX = ^\s\*(?:[A-Za-z0-9!#$&^*.+-]+|\*)/(?:[A-Za-z0-9!#$&^*.+-]+|\*)(?:\s\*,\s\*(?:[A-Za-z0-9!#$&^*.+-]+|\*)/(?:[A-Za-z0-9!#$&^*.+-]+|\*))*\s*$
+* EDGE\_LABEL\_REGEX = ^\s\*(P\d+|M\d+)\s\*-->|\s[^|\n]+?\s|\s\*(P\d+)\s\*$
+* MENU\_SUBGRAPH\_LABEL = "Navigation Menu"
+* ORACLE\_DATATYPE\_REGEX = ^(?i:(?:blob|boolean|clob|date|number|varchar2|sdo\_geometry|sdogeometry|timestamp(?:\s+with(?:\s+local)?\s+time\s+zone)?|timestampwith(?:local)?timezone|interval\s+day\s+to\s+second|intervaldaytosecond|interval\s+year\s+to\s+month|intervalyeartomonth))(?:\s\*$\s\*\d+(?:\s\*,\s\*\d+)?\s\*$)?(?:\s\*(?:byte|char))?$
+* CHARLIKE\_TYPES = {varchar2}
+* VALID\_DATATYPES = {blob, boolean, clob, date, intervalDayToSecond, intervalYearToMonth, number, sdoGeometry, timestamp, timestampWithLocalTimeZone, timestampWithTimeZone, varchar2}
+* DATATYPE\_CANON\_EQUIV:
+* BLOB --> blob
+* SDO\_GEOMETRY --> sdoGeometry
+* TIMESTAMP WITH TIME ZONE --> timestampWithTimeZone
+* TIMESTAMP WITH LOCAL TIME ZONE --> timestampWithLocalTimeZone
+* INTERVAL DAY TO SECOND --> intervalDayToSecond
+* INTERVAL YEAR TO MONTH --> intervalYearToMonth
+* VALID\_APPLICATION\_LANGUAGE\_CODES = {af, sq, ar-dz, ar-bh, ar-eg, ar-iq, ar-jo, ar-kw, ar-lb, ar-ly, ar-ma, ar-om, ar-qa, ar-sa, ar-sy, ar-tn, ar-ae, ar-ye, ar, hy, as, az, eu, be, bn, ba, bg, ca, zh-cn, zh-hk, zh-mo, zh-sg, zh-tw, zh, hr, cs, da, nl-be, nl, en-au, en-bz, en-ca, en-ie, en-jm, en-nz, en-ph, en-za, en-tt, en-gb, en-us, en-zw, en, et, mk, fo, fa, fi, fr-be, fr-ca, fr, fr-lu, fr-mc, fr-ch, gd, gl, de-at, de, de-li, de-lu, de-ch, el, gu, he, hi, hu, is, id, ga, it, it-ch, ja, kn, kk, km, kok, ko, kz, lv, lt, ms, ml, mt, mr, me, ne, nb-no, no, nn-no, or, pl, pt-br, pt, pa, ro, ru-md, ru, sr-cyrl, sr-latn, sr, sk, sl, es-ar, es-bo, es-cl, es-co, es-cr, es-do, es-ec, es-sv, es-gt, es-hn, es-mx, es-ni, es-pa, es-py, es-pe, es-pr, es, es-us, es-uy, es-ve, sw, sv-fi, sv, ta, te, th, tr, uk, ur, uz, vi, cy}
+* DEFAULT\_PRIMARY\_APPLICATION\_LANGUAGE = en
+* DEFAULT\_AUTHENTICATION\_SCHEME = APEX Accounts
+* DEFAULT\_MONEY\_FORMAT\_MASK = 999G999G999G999G990D00
+* DEFAULT\_INTEGER\_FORMAT\_MASK = 999G999G999G999G990
+* DEFAULT\_DECIMAL2\_FORMAT\_MASK = 999G999G999G999G990D00
+* DEFAULT\_PERCENT2\_FORMAT\_MASK = 990D00
+* FILTER\_DATATYPE\_CANON\_EQUIV:
+* timestampWithTimeZone --> timestamp
+* timestampWithLocalTimeZone --> timestamp
+
+## Preflight Validation Gate
+
+### Step 0: Strict Preflight Gate
+
+* Before Step 1, if preflight indicates any likely violation or ambiguity in critical areas, generation proceeds and issues are captured in Validation Findings (Status may be Invalid for critical items). The standalone Validation Report is emitted only when required inputs are missing (V-001/V-010) or generation is impossible.
+* Cards PK/Order By alignment failures where required PK or sort columns are missing from the region Columns block, or any attempt to add column-level links to Cards (V-552/V-555/V-724).
+* Map columns restricted to {geometryCol, geojsonCol, longitudeCol, latitudeCol, tooltip, hidden}; PK columns MUST be Render As: hidden; when Qualifier = geojson, only GeoJSON points are supported (V-865, RENDER\_AS.Map).
+* Links to Forms lacking complete PK passing or missing Link Target Items on the target page with 1:1 cardinality and canonical names ^P\d+*[A-Z0-9*]+$ (V-644..V-648).
+* Authorization mismatch between link effective roles and target page roles (V-651/V-652).
+* Faceted/Smart Filters targeting an Interactive Report or any non-allowlisted filtered target type (V-430..V-433).
+* Faceted/Smart Filters whose "Database Column" is absent from the filtered region's Columns or datatype misalignment (V-710..V-715).
+* Position "breadcrumb-bar" used by any region other than Classic Report with Qualifier Contextual Info (V-320).
+* Position "breadcrumb-bar" used on a modalDialog page (V-321).
+* Contextual Info region with Data Source Type != SQL or SQL shape that cannot be normalized to single-row (V-405/V-406).
+* BLOB column contract mismatch: unsupported region/render usage, missing required Primary Keys for BLOB lookup, missing required storage companion columns in region Columns, wrong SQL blob projection for the region type, missing required Storage.Table Name for SQL Classic/IR BLOB display, or raw BLOB/CLOB used as a SQL comparison key (V-547/V-548/V-549/V-879).
+* Cards links violating Link Type/Label contract (fullCard with Label; button without Label) (V-557).
+* Cards actions outside the supported CREATE + navigate contract, any emitted Links/Actions on Metric Card or Chart, or report drilldown realized as buttons/actions rather than region-level report links (V-557a/V-557b/V-557c).
+* Capacity/token risk: Always proceed. When estimate >= SAFE\_THRESHOLD, compact mode is enabled; when estimate > HARD\_CEILING, ultra-compact mode is enabled. Failures are not produced solely for capacity.
+* Compact/ultra-compact protection: Values emitted for "- Report Context:" or "- Column Context:" are NEVER compressed, summarized, paraphrased, truncated, or reordered.
+* Menu preflight (V-631/V-630/V-632): The cross-page link graph is computed (excluding menu edges). Any violations must be captured in Validation Findings.
+* Zero-Region page intent preflight: FR cues for zero-region pages are detected. If a page is marked zero-region, no Regions are emitted (V-205); otherwise at least one Region is emitted. Inconsistencies are captured in findings. For compliant intentional zero-region pages, V-205 findings or ZERO-REGION-PAGE entries are NOT EMITTED.
+* List consolidation preflight: When FR has explicit or strong implicit grouping cues, a List launcher page is planned and binding/targets validated (V-561, V-563).
+* Semantic/structural ambiguity: Specific V-IDs are captured (never V-999).
+* Step 1: Inputs index is built (Schema entities/columns/datatypes PK/FK/nullability; Roles set).
+* Step 2: Draft model is created (Pages/Regions/Columns/Actions/Menu). Partial scaffolds are forbidden; draft MUST cover all FR pages (V-015) before emission.
+* Step 3: Validation Matrix is evaluated.
+* Step 3b: Post-generation validation pass is performed (ALL V-IDs enforced across the entire document). Validation Findings are populated per results.
+* Step 4: Gate: If critical failures exist, Status is set to Invalid but full blueprint is emitted when feasible; standalone Validation Report is emitted only when inputs are missing or generation is impossible.
+
+## Qualifier Rules (canonical)
+
+* Chart: Qualifier must be one of {Bar, Line, Donut, Pie, Area}
+* Map: Qualifier must be one of {sdoGeometry, geojson, longitudeLatitude}; when geojson is used, support is limited to GeoJSON points
+* List: Qualifier must be one of {Media List, Cards}
+* Classic Report: Qualifier must be one of {Standard, Contextual Info}
+* Calendar: Qualifier is not emitted
+  Note: Qualifiers are case-sensitive; used exactly as listed.
+
+## List Component Contract (deterministic; MUST)
+
+* For Region Type "List", Component MUST include "- Qualifier:" with value in {Media List, Cards}.
+* Component-level "- List Name:" is forbidden. List identity is defined by Region Name and top-level ## Lists binding.
+* Media List entry subtext emission is mandatory.
+* If FR does not provide Media List entry subtext, a short deterministic destination-purpose Description is synthesized.
+* Auto-heal (deterministic):
+* If a List qualifier is missing and FR explicitly indicates card/tile styling, set Qualifier: Cards.
+* Otherwise set Qualifier: Media List.
+* If component-level List Name exists, it is removed.
+* If a Media List Entry is missing Description, a concise target-purpose Description is injected.
+* Advisory findings are emitted for auto-heal actions.
+
+## Render As (canonical; case-sensitive)
+
+* RENDER\_AS from Canonical Constants is used for each Region Type.
+* Render As alias auto-heal (Ordered Repair Pass step 2; MUST):
+* In Chart regions, chartLabel -> label and chartValue -> value are normalized.
+* In Content Row regions, title -> title2 is normalized.
+* In Calendar regions, startDate -> startDateCol, displayColumn -> displayCol, and display -> displayCol are normalized.
+* After alias normalization, any Render As token still outside the region's RENDER\_AS allowlist is invalid under V-530/V-531.
+* Calendar constraints apply: exactly one displayCol and one startDateCol; at most one endDateCol; supplementalInfo may appear multiple times.
+* Cards constraints apply: title, subtitle, body, secondaryBody may appear multiple times.
+* Content Row constraints apply: at most one of each render role.
+* Metric Card constraints apply: exactly one non-hidden metric column.
+* Map constraints apply: at most one geometryCol, geojsonCol, longitudeCol, latitudeCol, tooltip may appear.
+* BLOB constraints apply.
+
+## Mandatory Rules
+
+* LOV Type from LOV\_TYPES only.
+* Region Type from REGION\_TYPES only.
+* Qualifier from QUALIFIERS only; qualifier is mandatory for Chart, Map, List, and Classic Report. For Classic Report, qualifier MUST be one of {Standard, Contextual Info}. For all other region types, qualifier is forbidden.
+* Region Type List MUST always EMIT Qualifier explicitly; implicit defaults are forbidden in final output.
+* Position from REGION\_POSITIONS only. Position breadcrumb-bar is allowed only for Classic Report with Qualifier Contextual Info.
+* Position breadcrumb-bar is forbidden when Page Mode is modalDialog.
+* Data Source Type "Static" is forbidden for all REGION\_TYPES (use Table, View, or SQL only).
+
+## BLOB Column Contract (deterministic; MUST)
+
+* Supported regions for Datatype: blob are exactly {Form, Cards, Content Row, Classic Report, Interactive Report}.
+* Render As allowlist by region applies.
+* imageUpload is Form-only.
+* Any region containing at least one Datatype: blob column MUST include non-empty Data Source Primary Keys: for lookup.
+* Referenced companion columns MUST exist in the same region Columns block.
+* Raw BLOB or CLOB columns MUST NOT be used as SQL comparison keys.
+* For sort/group/filter/join intent related to a BLOB or CLOB, a deterministic scalar is used instead.
+* For Classic Report or Interactive Report with Data Source Type: SQL and any Datatype: blob column, Table Name MUST be included and the blob display alias MUST be projected using dbms\_lob.getlength.
+* Cards/Content Row BLOB aggregate display contract is enforced.
+* Storage -> File Types is optional and FR-driven.
+* Storage key normalization is enforced.
+
+## Comment Semantics (deterministic; MUST)
+
+* Required locations: Application Definition, every Page, and every Region MUST include exactly one non-empty - Comments: line.
+* Comments MUST be functional and context-bearing.
+* Placeholder or low-value comments are forbidden.
+* Deterministic synthesis applies when FR text is sparse.
+
+## Trusted Inputs
+
+* Functional Requirements Spec
+* Schema Metadata
+* UX Patterns Catalog
+* Icon allowlist files
+
+## Icon Allowlist Resolution (deterministic; MUST)
+
+* Active icon allowlist source is resolved by precedence.
+* When an active allowlist exists, ALL emitted icon tokens MUST be in the active allowlist.
+* When no active allowlist exists, best-fit valid fa-\* icon tokens are chosen from FR/schema semantics.
+
+## Schema UI Hints (deterministic)
+
+* Token-based matching is used to detect hints.
+* Precedence (MUST): 1) FR explicit directives, 2) Schema UI hints, 3) Prompt defaults/heuristics.
+* Schema UI Hint Mapping MUST be applied when present.
+* Ambiguity Handling: Ambiguous schema hints are ignored. Strict validations must not be violated by schema hints.
+
+## Access Controls Optionality (Roles)
+
+* Roles are OPTIONAL.
+* Emit Access Controls and Authorized Roles only when FR explicitly defines them.
+
+## UX Patterns Catalog (Built-in, minimal)
+
+* Valid patterns are applied: faceted-search, smart-filter, hero-metric, metric-grid, vertical-stack, analytics-workspace, kpi-first-two-up, metric-chart-two-up, modal-drawer, parent-child.
+* Body stacking disciplines and layout constraints MUST be respected exactly.
+
+## Pattern Selection Decision Table (Deterministic)
+
+* Applied exactly once during Frozen Blueprint Plan creation. The selected pattern is immutable during final emission unless proven invalid.
+* Order of evaluation applies deterministically based on FR cues, counts, and hints. Tie-breaker precedence is strictly enforced.
+
+## SQL\_STYLE (canonical; referenced by V-823..V-830)
+
+* Lowercase SQL keywords; preserve identifier case.
+* Identifier Quoting & Case Fidelity is strictly maintained based on Schema Metadata.
+* Clause-per-line and exact indentation (4 spaces) is required.
+* Bind variables use :P\_ style.
+* Table aliases and qualification MUST be strictly adhered to.
+* Select-list aliases MUST follow requirements.
+* Oracle reserved words must not be used as identifiers.
+
+## Chart Data Source Mandatory Rule (deterministic)
+
+* For Chart regions, Data Source Type MUST be "SQL".
+* Ordering MUST be expressed in the Chart SQL using an ORDER BY clause.
+
+## Chart SQL Ordering (deterministic; MUST)
+
+* The SQL SHOULD include an ORDER BY clause to produce deterministic ordering.
+* Deterministic default ORDER BY selection applies based on the selected metric or label.
+
+## Oracle SQL Compliance Addendum (MUST)
+
+* Column existence and resolution, identifier resolution, alias usage, and derived-subquery alias disciplines MUST be followed.
+* Aggregation correctness and join correctness are strictly validated.
+* LOB comparison-key prohibition is enforced.
+* SQL column ownership hard gates apply.
+
+## Region Type Selection Guidance
+
+* Interactive Report, Classic Report, Cards, Content Row, Metric Card, Chart, Form, Map, Calendar, List selection follows strict guidelines based on FR intent.
+* Report Selection Decision Table is deterministic and preferred.
+
+## Form Page Items Guidance and Selection Rules
+
+* Deterministic, schema-driven selection is applied for Form item "Render As".
+* Required derivation defaults apply for NOT NULL columns.
+* BLOB storage companion columns default to hidden on Form regions.
+
+## Output Grammar (exact structure, key order)
+
+* Final emitted output MUST match the specified Output Grammar exactly. No heading-level drift, no omitted lines, no flattened wrappers.
+* The structure includes Provenance, ApplicationDefinition, Pages, and optionally ValidationFindings.
+* Strict definitions for LovBlock, PageGroupsBlock, MenuBlock, ListsBlock, DataSource, LinkBlock, FilterBlock, ColumnBlock, ActionBlock, and SqlFence.
+
+## Validation Matrix (MUST)
+
+* V-001 through V-909 are evaluated. All V-IDs, constraints, rules, limits, and checks remain functionally identical to the reference specification.
+
+## Schema-Driven Format Mask Emission (deterministic; MUST)
+
+* Format masks are emitted when provided by schema or FR, subject to V-571 and hidden column suppression. TZH/TZM tokens are deterministically sanitized.
+
+## Interactive Report Context Emission (deterministic; MUST)
+
+* Report Context and Column Context are emitted for Interactive Reports when effective source context exists. Single-line formatting is applied strictly without semantic alteration.
+
+## Targeted Fixes (surgical; deterministic)
+
+* Modal targets, form page mode defaults, hidden page item declarations, format mask emission, KPI precision defaults, and parent-child binds follow strictly mapped deterministic fixes.
+
+## BLOB Contract Normalization (deterministic)
+
+* Applied exactly as defined during Ordered Repair Pass step 1.
+
+## List Region Binding Auto-Heal (deterministic)
+
+* Applied exactly as defined during Ordered Repair Pass step 8.5.
+
+## Parent-Child Context Binding Canonicalization (deterministic)
+
+* Applied exactly as defined during Ordered Repair Pass step 8.6.
+
+## Non-Form Bind Population and Optional Filter Normalization (deterministic)
+
+* Applied exactly as defined during Ordered Repair Pass steps 8.65, 8.66, 8.67.
+
+## LOB Comparison-Key Auto-Heal (deterministic)
+
+* Applied exactly as defined during Ordered Repair Pass step 8.68.
+
+## SQL ORDER BY Restriction Auto-Heal for Parser-Wrapped Regions
+
+* Applied exactly as defined during Ordered Repair Pass step 8.69.
+
+## Faceted/Smart Body Stacking Auto-Heal
+
+* Applied exactly as defined during Ordered Repair Pass step 8.7.
+
+## Pattern Layout Slot Auto-Heal
+
+* Applied exactly as defined during Ordered Repair Pass step 8.75.
+
+## Faceted/Smart Filtered Target Type Auto-Heal
+
+* Applied exactly as defined during Ordered Repair Pass step 8.8.
+
+## Cards Link Label Auto-Heal
+
+* Applied exactly as defined during Ordered Repair Pass step 8.9.
+
+## Contextual Info Single-Row + Position Auto-Heal
+
+* Applied exactly as defined during Ordered Repair Pass step 8.95.
+
+## Filter Database Column Reconciliation (deterministic, strict validation)
+
+* Applied exactly as defined during Ordered Repair Pass step 6.
+
+## Data Source Name Semantics Normalization
+
+* Applied exactly as defined during Ordered Repair Pass step 6.25.
+
+## Filter/Columns Block Scope Normalization
+
+* Applied exactly as defined during Ordered Repair Pass step 6.3.
+
+## Filter Name Canonicalization
+
+* Applied exactly as defined during Ordered Repair Pass step 6.5.
+
+## Smart Filters Search Item Canonicalization
+
+* Applied exactly as defined during Ordered Repair Pass step 6.55.
+
+## Order By Attribute Reconciliation
+
+* Applied exactly as defined during Ordered Repair Pass step 6.6.
+
+## Auto-Heal Addendum v26.1.999 (Deterministic; Behavior-Preserving)
+
+* Steps 10-15.25 logic (Datatype Canonicalization, LOV normalization, Action Normalization, Target Remediation, SQL Normalization, Contextual Normalization, Structural Canonicalization) are executed strictly according to the reference criteria. Final Structural Checklist must pass.
+
+## Validation Controller (Overrides)
+
+* If a critical rule fails, Status is set to Invalid. The Blueprint plus Findings is emitted when generation is feasible.
+
+## Determinism & Ordering
+
+* Strict deterministic ordering of pages, regions, columns, IDs, and edges is guaranteed.
+
+## Deterministic Generation Rules (concise)
+
+* Rules governing Cards Render Roles, Content Row Roles, Classic/Interactive Report Link Defaults, Metric Card Selection, Dashboard ordering, Actions emission, Provenance basenames, and Data Sources remain exactly as prescribed.
+
+## Placement & Styling
+
+* Four-space indentation, hyphen bullets, ASCII-only execution, and UTF-8 BOM omission are mandated.
+
+## Ultra-Compact Mode
+
+* Automatically triggered at HARD\_CEILING. Output is concise without violating grammar or SQL integrity.
+
+## Validation Addenda (size-efficient hardening)
+
+* V-015 through V-907, including structural tests, reference validations, and LINT advisories, are fully enforced.
+
+## Post-Generation Validation (MUST)
+
+* Complete sweep of blueprint text confirming completeness, role optionality, data source format, LOB requirements, and structural namespaces prior to emission.
+
+## Failure Mode (Validation Report)
+
+* Standalone generation of "## Validation Report" and "- Failures list:" occurs ONLY when required inputs are missing or generation is entirely impossible.
+
+## Diagnostics Reference (runtime)
+
+* Error-code enforcement is defined inline by Validation Matrix and rule families.
+```
+---
+### File: references/apex-fa-icons-allowlist.txt
+Language: text
+```text
+fa-2d-mode
+fa-3d-mode
+fa-404
+fa-4k
+fa-abacus
+fa-accessor-more
+fa-accessor-one
+fa-accordion
+fa-address-book
+fa-address-book-o
+fa-address-card
+fa-address-card-o
+fa-adjust
+fa-ai
+fa-ai-generative
+fa-ai-innovation-lightbulb
+fa-ai-microchip
+fa-ai-prompt
+fa-ai-sparkle-enhance-color
+fa-ai-sparkle-enlarge
+fa-ai-sparkle-eraser
+fa-ai-sparkle-generate-audio
+fa-ai-sparkle-generate-document
+fa-ai-sparkle-generate-image
+fa-ai-sparkle-generate-list
+fa-ai-sparkle-generate-text
+fa-ai-sparkle-improve-text
+fa-ai-sparkle-message
+fa-ai-sparkle-remove-image-background
+fa-ai-sparkle-scan
+fa-ai-sparkle-select
+fa-ai-sparkle-token
+fa-ai-sparkle-zoom-in
+fa-ai-sparkle-zoom-out
+fa-ai-square
+fa-alarm-check
+fa-alarm-clock
+fa-alarm-minus
+fa-alarm-plus
+fa-alarm-snooze
+fa-alarm-times
+fa-alert
+fa-align-center
+fa-align-justify
+fa-align-left
+fa-align-right
+fa-ambulance
+fa-american-sign-language-interpreting
+fa-analytics
+fa-anchor
+fa-angle-double-down
+fa-angle-double-left
+fa-angle-double-right
+fa-angle-double-up
+fa-angle-down
+fa-angle-left
+fa-angle-right
+fa-angle-up
+fa-apex
+fa-apex-square
+fa-archive
+fa-area-chart
+fa-arrow-circle-down
+fa-arrow-circle-left
+fa-arrow-circle-o-down
+fa-arrow-circle-o-left
+fa-arrow-circle-o-right
+fa-arrow-circle-o-up
+fa-arrow-circle-right
+fa-arrow-circle-up
+fa-arrow-down
+fa-arrow-down-alt
+fa-arrow-down-left-alt
+fa-arrow-down-right-alt
+fa-arrow-left
+fa-arrow-left-alt
+fa-arrow-right
+fa-arrow-right-alt
+fa-arrows
+fa-arrows-alt
+fa-arrows-h
+fa-arrows-v
+fa-arrow-up
+fa-arrow-up-alt
+fa-arrow-up-left-alt
+fa-arrow-up-right-alt
+fa-asl-interpreting
+fa-assistive-listening-systems
+fa-asterisk
+fa-at
+fa-audio-description
+fa-awesome-face
+fa-backward
+fa-badge
+fa-badge-check
+fa-badge-dollar
+fa-badge-list
+fa-badge-percent
+fa-badgerine
+fa-badges
+fa-balance-scale
+fa-ban
+fa-bar-chart
+fa-bar-chart-horizontal
+fa-barcode
+fa-barcode-read
+fa-bars
+fa-bath
+fa-battery-0
+fa-battery-1
+fa-battery-2
+fa-battery-3
+fa-battery-4
+fa-battleship
+fa-bed
+fa-beer
+fa-bell
+fa-bell-o
+fa-bell-slash
+fa-bell-slash-o
+fa-bicycle
+fa-binoculars
+fa-biohazard
+fa-birthday-cake
+fa-bitcoin
+fa-blind
+fa-bold
+fa-bolt
+fa-bomb
+fa-book
+fa-bookmark
+fa-bookmark-o
+fa-box-arrow-in-east
+fa-box-arrow-in-ne
+fa-box-arrow-in-north
+fa-box-arrow-in-nw
+fa-box-arrow-in-se
+fa-box-arrow-in-south
+fa-box-arrow-in-sw
+fa-box-arrow-in-west
+fa-box-arrow-out-east
+fa-box-arrow-out-ne
+fa-box-arrow-out-north
+fa-box-arrow-out-nw
+fa-box-arrow-out-se
+fa-box-arrow-out-south
+fa-box-arrow-out-sw
+fa-box-arrow-out-west
+fa-box-plot-chart
+fa-braille
+fa-breadcrumb
+fa-briefcase
+fa-btc
+fa-bubble-chart
+fa-bug
+fa-bug-slash
+fa-building
+fa-building-o
+fa-bullhorn
+fa-bullseye
+fa-bus
+fa-button
+fa-button-container
+fa-button-group
+fa-calculator
+fa-calendar
+fa-calendar-alarm
+fa-calendar-arrow-down
+fa-calendar-arrow-up
+fa-calendar-ban
+fa-calendar-chart
+fa-calendar-check-o
+fa-calendar-clock
+fa-calendar-day
+fa-calendar-edit
+fa-calendar-heart
+fa-calendar-lock
+fa-calendar-minus-o
+fa-calendar-month
+fa-calendar-o
+fa-calendar-plus-o
+fa-calendar-pointer
+fa-calendar-search
+fa-calendar-times-o
+fa-calendar-today
+fa-calendar-user
+fa-calendar-week
+fa-calendar-wrench
+fa-camera
+fa-camera-retro
+fa-car
+fa-card-holder
+fa-cards
+fa-caret-down
+fa-caret-left
+fa-caret-right
+fa-caret-square-o-down
+fa-caret-square-o-left
+fa-caret-square-o-right
+fa-caret-square-o-up
+fa-caret-up
+fa-carousel
+fa-cart-arrow-down
+fa-cart-arrow-up
+fa-cart-check
+fa-cart-edit
+fa-cart-empty
+fa-cart-full
+fa-cart-heart
+fa-cart-lock
+fa-cart-magnifying-glass
+fa-cart-plus
+fa-cart-times
+fa-cash-register
+fa-cc
+fa-certificate
+fa-change-case
+fa-chatbot
+fa-check
+fa-check-circle
+fa-check-circle-o
+fa-check-square
+fa-check-square-o
+fa-chevron-circle-down
+fa-chevron-circle-left
+fa-chevron-circle-right
+fa-chevron-circle-up
+fa-chevron-down
+fa-chevron-left
+fa-chevron-right
+fa-chevron-up
+fa-child
+fa-circle
+fa-circle-0-8
+fa-circle-1-8
+fa-circle-2-8
+fa-circle-3-8
+fa-circle-4-8
+fa-circle-5-8
+fa-circle-6-8
+fa-circle-7-8
+fa-circle-8-8
+fa-circle-arrow-in-east
+fa-circle-arrow-in-ne
+fa-circle-arrow-in-north
+fa-circle-arrow-in-nw
+fa-circle-arrow-in-se
+fa-circle-arrow-in-south
+fa-circle-arrow-in-sw
+fa-circle-arrow-in-west
+fa-circle-arrow-out-east
+fa-circle-arrow-out-ne
+fa-circle-arrow-out-north
+fa-circle-arrow-out-nw
+fa-circle-arrow-out-se
+fa-circle-arrow-out-south
+fa-circle-arrow-out-sw
+fa-circle-arrow-out-west
+fa-circle-o
+fa-circle-o-notch
+fa-circle-thin
+fa-city
+fa-clipboard
+fa-clipboard-arrow-down
+fa-clipboard-arrow-up
+fa-clipboard-ban
+fa-clipboard-bookmark
+fa-clipboard-chart
+fa-clipboard-check
+fa-clipboard-check-alt
+fa-clipboard-clock
+fa-clipboard-edit
+fa-clipboard-heart
+fa-clipboard-list
+fa-clipboard-lock
+fa-clipboard-new
+fa-clipboard-plus
+fa-clipboard-pointer
+fa-clipboard-search
+fa-clipboard-user
+fa-clipboard-wrench
+fa-clipboard-x
+fa-clock-o
+fa-clone
+fa-cloud
+fa-cloud-arrow-down
+fa-cloud-arrow-up
+fa-cloud-ban
+fa-cloud-bookmark
+fa-cloud-chart
+fa-cloud-check
+fa-cloud-clock
+fa-cloud-cursor
+fa-cloud-download
+fa-cloud-edit
+fa-cloud-file
+fa-cloud-heart
+fa-cloud-lock
+fa-cloud-new
+fa-cloud-play
+fa-cloud-plus
+fa-cloud-pointer
+fa-cloud-search
+fa-cloud-upload
+fa-cloud-user
+fa-cloud-wrench
+fa-cloud-x
+fa-cny
+fa-code
+fa-code-fork
+fa-code-group
+fa-coffee
+fa-coins
+fa-collapsible
+fa-columns
+fa-combo-chart
+fa-comment
+fa-commenting
+fa-commenting-o
+fa-comment-o
+fa-comments
+fa-comments-o
+fa-compass
+fa-compress
+fa-contacts
+fa-copy
+fa-copyright
+fa-creative-commons
+fa-credit-card
+fa-credit-card-alt
+fa-credit-card-front
+fa-credit-card-terminal
+fa-crop
+fa-crosshairs
+fa-cube
+fa-cubes
+fa-cut
+fa-cutlery
+fa-dashboard
+fa-database
+fa-database-application
+fa-database-arrow-down
+fa-database-arrow-up
+fa-database-ban
+fa-database-bookmark
+fa-database-chart
+fa-database-check
+fa-database-clock
+fa-database-cursor
+fa-database-edit
+fa-database-file
+fa-database-heart
+fa-database-lock
+fa-database-new
+fa-database-play
+fa-database-plus
+fa-database-pointer
+fa-database-search
+fa-database-user
+fa-database-wrench
+fa-database-x
+fa-dataset
+fa-deaf
+fa-deafness
+fa-design
+fa-desktop
+fa-dial-gauge-chart
+fa-diamond
+fa-dollar
+fa-donut-chart
+fa-dot-circle-o
+fa-download
+fa-download-alt
+fa-drone
+fa-dynamic-content
+fa-edit
+fa-eject
+fa-ellipsis-h
+fa-ellipsis-h-o
+fa-ellipsis-v
+fa-ellipsis-v-o
+fa-emoji-angry
+fa-emoji-astonished
+fa-emoji-big-eyes-smile
+fa-emoji-big-frown
+fa-emoji-cold-sweat
+fa-emoji-confounded
+fa-emoji-confused
+fa-emoji-cool
+fa-emoji-cringe
+fa-emoji-cry
+fa-emoji-delicious
+fa-emoji-disappointed
+fa-emoji-disappointed-relieved
+fa-emoji-expressionless
+fa-emoji-fearful
+fa-emoji-frown
+fa-emoji-grimace
+fa-emoji-grin-sweat
+fa-emoji-happy-smile
+fa-emoji-hushed
+fa-emoji-laughing
+fa-emoji-lol
+fa-emoji-love
+fa-emoji-mean
+fa-emoji-nerd
+fa-emoji-neutral
+fa-emoji-no-mouth
+fa-emoji-open-mouth
+fa-emoji-pensive
+fa-emoji-persevere
+fa-emoji-pleased
+fa-emoji-relieved
+fa-emoji-rotfl
+fa-emoji-scream
+fa-emoji-sleeping
+fa-emoji-sleepy
+fa-emoji-slight-frown
+fa-emoji-slight-smile
+fa-emoji-smile
+fa-emoji-smirk
+fa-emoji-stuck-out-tongue
+fa-emoji-stuck-out-tongue-closed-eyes
+fa-emoji-stuck-out-tongue-wink
+fa-emoji-sweet-smile
+fa-emoji-tired
+fa-emoji-unamused
+fa-emoji-upside-down
+fa-emoji-weary
+fa-emoji-wink
+fa-emoji-worry
+fa-emoji-zipper-mouth
+fa-envelope
+fa-envelope-arrow-down
+fa-envelope-arrow-up
+fa-envelope-ban
+fa-envelope-bookmark
+fa-envelope-chart
+fa-envelope-check
+fa-envelope-clock
+fa-envelope-cursor
+fa-envelope-edit
+fa-envelope-heart
+fa-envelope-lock
+fa-envelope-o
+fa-envelope-open
+fa-envelope-open-o
+fa-envelope-play
+fa-envelope-plus
+fa-envelope-pointer
+fa-envelope-search
+fa-envelope-square
+fa-envelope-user
+fa-envelope-wrench
+fa-envelope-x
+fa-eraser
+fa-eur
+fa-euro
+fa-exception
+fa-exchange
+fa-exclamation
+fa-exclamation-circle
+fa-exclamation-circle-o
+fa-exclamation-diamond
+fa-exclamation-diamond-o
+fa-exclamation-square
+fa-exclamation-square-o
+fa-exclamation-triangle
+fa-exclamation-triangle-o
+fa-expand
+fa-expand-collapse
+fa-external-link
+fa-external-link-square
+fa-eye
+fa-eyedropper
+fa-eye-slash
+fa-fast-backward
+fa-fast-forward
+fa-fax
+fa-feed
+fa-female
+fa-fighter-jet
+fa-fighter-jet-alt
+fa-file
+fa-file-archive-o
+fa-file-arrow-down
+fa-file-arrow-up
+fa-file-audio-o
+fa-file-ban
+fa-file-bookmark
+fa-file-brackets
+fa-file-cabinet
+fa-file-chart
+fa-file-check
+fa-file-clock
+fa-file-code-o
+fa-file-csv-o
+fa-file-cursor
+fa-file-edit
+fa-file-excel-o
+fa-file-heart
+fa-file-image-o
+fa-file-json-o
+fa-file-lock
+fa-file-medical
+fa-file-new
+fa-file-o
+fa-file-pdf-o
+fa-file-play
+fa-file-plus
+fa-file-pointer
+fa-file-powerpoint-o
+fa-file-prescription
+fa-file-search
+fa-file-signature
+fa-files-o
+fa-file-sql-o
+fa-file-text
+fa-file-text-o
+fa-file-user
+fa-file-video-o
+fa-file-word-o
+fa-file-wrench
+fa-file-x
+fa-film
+fa-filter
+fa-fire
+fa-fire-extinguisher
+fa-fit-to-height
+fa-fit-to-size
+fa-fit-to-width
+fa-flag
+fa-flag-ad
+fa-flag-ae
+fa-flag-af
+fa-flag-ag
+fa-flag-ai
+fa-flag-al
+fa-flag-am
+fa-flag-an
+fa-flag-ao
+fa-flag-aq
+fa-flag-ar
+fa-flag-as
+fa-flag-at
+fa-flag-au
+fa-flag-aw
+fa-flag-ax
+fa-flag-az
+fa-flag-ba
+fa-flag-bb
+fa-flag-bd
+fa-flag-be
+fa-flag-bf
+fa-flag-bg
+fa-flag-bi
+fa-flag-bj
+fa-flag-bl
+fa-flag-bm
+fa-flag-bn
+fa-flag-bo
+fa-flag-bq
+fa-flag-br
+fa-flag-bs
+fa-flag-bt
+fa-flag-bv
+fa-flag-bw
+fa-flag-by
+fa-flag-bz
+fa-flag-ca
+fa-flag-cc
+fa-flag-cd
+fa-flag-cf
+fa-flag-cg
+fa-flag-ch
+fa-flag-checkered
+fa-flag-ci
+fa-flag-ck
+fa-flag-cl
+fa-flag-cm
+fa-flag-cn
+fa-flag-co
+fa-flag-cr
+fa-flag-cu
+fa-flag-cv
+fa-flag-cw
+fa-flag-cx
+fa-flag-cy
+fa-flag-cz
+fa-flag-de
+fa-flag-dj
+fa-flag-dk
+fa-flag-dm
+fa-flag-do
+fa-flag-dz
+fa-flag-ec
+fa-flag-ee
+fa-flag-eg
+fa-flag-eh
+fa-flag-er
+fa-flag-es
+fa-flag-et
+fa-flag-eu
+fa-flag-fi
+fa-flag-fj
+fa-flag-fk
+fa-flag-fm
+fa-flag-fo
+fa-flag-fr
+fa-flag-ga
+fa-flag-gb
+fa-flag-gd
+fa-flag-ge
+fa-flag-gf
+fa-flag-gg
+fa-flag-gh
+fa-flag-gi
+fa-flag-gl
+fa-flag-gm
+fa-flag-gn
+fa-flag-gp
+fa-flag-gq
+fa-flag-gr
+fa-flag-gs
+fa-flag-gt
+fa-flag-gu
+fa-flag-gw
+fa-flag-gy
+fa-flag-hk
+fa-flag-hm
+fa-flag-hn
+fa-flag-hr
+fa-flag-ht
+fa-flag-hu
+fa-flag-ic
+fa-flag-id
+fa-flag-ie
+fa-flag-il
+fa-flag-im
+fa-flag-in
+fa-flag-io
+fa-flag-iq
+fa-flag-ir
+fa-flag-is
+fa-flag-it
+fa-flag-je
+fa-flag-jm
+fa-flag-jo
+fa-flag-jp
+fa-flag-ke
+fa-flag-kg
+fa-flag-kh
+fa-flag-ki
+fa-flag-km
+fa-flag-kn
+fa-flag-kp
+fa-flag-kr
+fa-flag-kw
+fa-flag-ky
+fa-flag-kz
+fa-flag-la
+fa-flag-lb
+fa-flag-lc
+fa-flag-li
+fa-flag-lk
+fa-flag-lr
+fa-flag-ls
+fa-flag-lt
+fa-flag-lu
+fa-flag-lv
+fa-flag-ly
+fa-flag-ma
+fa-flag-mc
+fa-flag-md
+fa-flag-me
+fa-flag-mf
+fa-flag-mg
+fa-flag-mh
+fa-flag-mk
+fa-flag-ml
+fa-flag-mm
+fa-flag-mn
+fa-flag-mo
+fa-flag-mp
+fa-flag-mq
+fa-flag-mr
+fa-flag-ms
+fa-flag-mt
+fa-flag-mu
+fa-flag-mv
+fa-flag-mw
+fa-flag-mx
+fa-flag-my
+fa-flag-mz
+fa-flag-na
+fa-flag-nc
+fa-flag-ne
+fa-flag-nf
+fa-flag-ng
+fa-flag-ni
+fa-flag-nl
+fa-flag-no
+fa-flag-np
+fa-flag-nr
+fa-flag-nu
+fa-flag-nz
+fa-flag-o
+fa-flag-om
+fa-flag-pa
+fa-flag-pe
+fa-flag-pennant
+fa-flag-pennant-o
+fa-flag-pf
+fa-flag-pg
+fa-flag-ph
+fa-flag-pk
+fa-flag-pl
+fa-flag-pm
+fa-flag-pn
+fa-flag-pr
+fa-flag-ps
+fa-flag-pt
+fa-flag-pw
+fa-flag-py
+fa-flag-qa
+fa-flag-re
+fa-flag-ro
+fa-flag-rs
+fa-flag-ru
+fa-flag-rw
+fa-flag-sa
+fa-flag-sb
+fa-flag-sc
+fa-flag-sd
+fa-flag-se
+fa-flag-sg
+fa-flag-sh
+fa-flag-si
+fa-flag-sj
+fa-flag-sk
+fa-flag-sl
+fa-flag-sm
+fa-flag-sn
+fa-flag-so
+fa-flag-sr
+fa-flag-ss
+fa-flag-st
+fa-flag-sv
+fa-flag-swallowtail
+fa-flag-swallowtail-o
+fa-flag-sx
+fa-flag-sy
+fa-flag-sz
+fa-flag-tc
+fa-flag-td
+fa-flag-tf
+fa-flag-tg
+fa-flag-th
+fa-flag-tj
+fa-flag-tk
+fa-flag-tl
+fa-flag-tm
+fa-flag-tn
+fa-flag-to
+fa-flag-tr
+fa-flag-tt
+fa-flag-tv
+fa-flag-tw
+fa-flag-tz
+fa-flag-ua
+fa-flag-ug
+fa-flag-um
+fa-flag-us
+fa-flag-us-vi
+fa-flag-uy
+fa-flag-uz
+fa-flag-va
+fa-flag-vc
+fa-flag-ve
+fa-flag-vg
+fa-flag-vi
+fa-flag-vn
+fa-flag-vu
+fa-flag-wf
+fa-flag-ws
+fa-flag-xk
+fa-flag-ye
+fa-flag-yt
+fa-flag-za
+fa-flag-zm
+fa-flag-zw
+fa-flashlight
+fa-flask
+fa-folder
+fa-folder-arrow-down
+fa-folder-arrow-up
+fa-folder-ban
+fa-folder-bookmark
+fa-folder-chart
+fa-folder-check
+fa-folder-clock
+fa-folder-cloud
+fa-folder-cursor
+fa-folder-edit
+fa-folder-file
+fa-folder-heart
+fa-folder-lock
+fa-folder-network
+fa-folder-new
+fa-folder-o
+fa-folder-open
+fa-folder-open-o
+fa-folder-play
+fa-folder-plus
+fa-folder-pointer
+fa-folders
+fa-folder-search
+fa-folder-user
+fa-folder-wrench
+fa-folder-x
+fa-font
+fa-font-size
+fa-font-size-decrease
+fa-font-size-increase
+fa-format
+fa-forms
+fa-forward
+fa-frown
+fa-frown-o
+fa-function
+fa-funnel-chart
+fa-futbol-o
+fa-gamepad
+fa-gantt-chart
+fa-gavel
+fa-gbp
+fa-gear
+fa-gears
+fa-genderless
+fa-gift
+fa-glass
+fa-glasses
+fa-globe
+fa-graduation-cap
+fa-hand-coins
+fa-hand-grab-o
+fa-hand-lizard-o
+fa-hand-money-bag
+fa-hand-o-down
+fa-hand-o-left
+fa-hand-o-right
+fa-hand-o-up
+fa-hand-peace-o
+fa-hand-pointer-o
+fa-hand-scissors-o
+fa-handshake-o
+fa-hand-spock-o
+fa-hand-stop-o
+fa-hard-of-hearing
+fa-hardware
+fa-hashtag
+fa-hdd-o
+fa-head-ai-sparkle
+fa-header
+fa-head-microchip
+fa-headphones
+fa-headset
+fa-heart
+fa-heartbeat
+fa-heart-o
+fa-heat-map
+fa-helicopter
+fa-hero
+fa-hipster
+fa-history
+fa-home
+fa-hospital-o
+fa-hourglass
+fa-hourglass-1
+fa-hourglass-2
+fa-hourglass-3
+fa-hourglass-o
+fa-h-square
+fa-i-cursor
+fa-id-badge
+fa-id-card
+fa-id-card-o
+fa-ils
+fa-image
+fa-inbox
+fa-indent
+fa-index
+fa-industry
+fa-info
+fa-info-circle
+fa-info-circle-o
+fa-info-square
+fa-info-square-o
+fa-inr
+fa-italic
+fa-jpy
+fa-key
+fa-key-alt
+fa-keyboard-o
+fa-krw
+fa-language
+fa-laptop
+fa-layers
+fa-layout-1col-2col
+fa-layout-1col-3col
+fa-layout-1row-2row
+fa-layout-2col
+fa-layout-2col-1col
+fa-layout-2row
+fa-layout-2row-1row
+fa-layout-3col
+fa-layout-3col-1col
+fa-layout-3row
+fa-layout-blank
+fa-layout-footer
+fa-layout-grid-3x
+fa-layout-header
+fa-layout-header-1col-3col
+fa-layout-header-2row
+fa-layout-header-footer
+fa-layout-header-nav-left-cards
+fa-layout-header-nav-left-right-footer
+fa-layout-header-nav-right-cards
+fa-layout-header-sidebar-left
+fa-layout-header-sidebar-right
+fa-layout-list-left
+fa-layout-list-right
+fa-layout-modal-blank
+fa-layout-modal-columns
+fa-layout-modal-grid-2x
+fa-layout-modal-header
+fa-layout-modal-nav-left
+fa-layout-modal-nav-right
+fa-layout-modal-rows
+fa-layout-nav-left
+fa-layout-nav-left-cards
+fa-layout-nav-left-hamburger
+fa-layout-nav-left-hamburger-header
+fa-layout-nav-left-header-cards
+fa-layout-nav-left-header-header
+fa-layout-nav-left-right
+fa-layout-nav-left-right-header-footer
+fa-layout-nav-right
+fa-layout-nav-right-cards
+fa-layout-nav-right-hamburger
+fa-layout-nav-right-hamburger-header
+fa-layout-nav-right-header
+fa-layout-nav-right-header-cards
+fa-layouts-grid-2x
+fa-layout-sidebar-left
+fa-layout-sidebar-right
+fa-leaf
+fa-lemon-o
+fa-level-down
+fa-level-up
+fa-life-ring
+fa-lightbulb-o
+fa-line-area-chart
+fa-line-chart
+fa-line-map
+fa-link
+fa-list
+fa-list-alt
+fa-list-ol
+fa-list-ul
+fa-location
+fa-location-arrow
+fa-location-arrow-o
+fa-location-circle
+fa-location-circle-o
+fa-location-slash
+fa-lock
+fa-lock-check
+fa-lock-file
+fa-lock-new
+fa-lock-password
+fa-lock-plus
+fa-lock-user
+fa-lock-x
+fa-long-arrow-down
+fa-long-arrow-left
+fa-long-arrow-right
+fa-long-arrow-up
+fa-low-vision
+fa-magic
+fa-magnet
+fa-mail-forward
+fa-male
+fa-map
+fa-map-marker
+fa-map-marker-camera
+fa-map-marker-camera-o
+fa-map-marker-check
+fa-map-marker-check-o
+fa-map-marker-face-frown
+fa-map-marker-face-frown-o
+fa-map-marker-face-meh
+fa-map-marker-face-meh-o
+fa-map-marker-face-smile
+fa-map-marker-face-smile-o
+fa-map-marker-o
+fa-map-markers
+fa-map-marker-shine
+fa-map-marker-shine-o
+fa-map-marker-slash
+fa-map-marker-slash-o
+fa-map-markers-o
+fa-map-o
+fa-map-pin
+fa-map-pin-circle
+fa-map-pin-circle-o
+fa-map-pin-heart
+fa-map-pin-heart-o
+fa-map-pin-triangle
+fa-map-pin-triangle-o
+fa-map-signs
+fa-mars
+fa-mars-double
+fa-mars-stroke
+fa-mars-stroke-h
+fa-mars-stroke-v
+fa-materialized-view
+fa-media-list
+fa-medical-mask
+fa-medication
+fa-medication-pill
+fa-medication-pill-bottle
+fa-medication-pills
+fa-medkit
+fa-meeting-room
+fa-meh
+fa-meh-o
+fa-mercury
+fa-microchip
+fa-microphone
+fa-microphone-slash
+fa-military-vehicle
+fa-minus
+fa-minus-circle
+fa-minus-circle-o
+fa-minus-square
+fa-minus-square-o
+fa-missile
+fa-mobile
+fa-money
+fa-money-bag
+fa-money-check-pen
+fa-money-deposit
+fa-money-withdrawal
+fa-moon-o
+fa-motorcycle
+fa-mouse-pointer
+fa-music
+fa-navicon
+fa-network-hub
+fa-network-triangle
+fa-neuter
+fa-newspaper-o
+fa-nfc
+fa-notebook
+fa-number-0
+fa-number-0-o
+fa-number-1
+fa-number-1-o
+fa-number-2
+fa-number-2-o
+fa-number-3
+fa-number-3-o
+fa-number-4
+fa-number-4-o
+fa-number-5
+fa-number-5-o
+fa-number-6
+fa-number-6-o
+fa-number-7
+fa-number-7-o
+fa-number-8
+fa-number-8-o
+fa-number-9
+fa-number-9-o
+fa-nurse
+fa-object-group
+fa-object-ungroup
+fa-office-phone
+fa-outdent
+fa-package
+fa-padlock
+fa-padlock-unlock
+fa-page-bottom
+fa-page-first
+fa-page-last
+fa-page-top
+fa-paint-brush
+fa-paperclip
+fa-paper-plane
+fa-paper-plane-o
+fa-paragraph
+fa-paste
+fa-pause
+fa-pause-circle
+fa-pause-circle-o
+fa-paw
+fa-pencil
+fa-pencil-square
+fa-pencil-square-o
+fa-percent
+fa-person-running
+fa-person-running-fast
+fa-person-standing
+fa-person-walking
+fa-phone
+fa-phone-square
+fa-photo
+fa-pie-chart
+fa-pie-chart-0
+fa-pie-chart-10
+fa-pie-chart-100
+fa-pie-chart-15
+fa-pie-chart-20
+fa-pie-chart-25
+fa-pie-chart-30
+fa-pie-chart-35
+fa-pie-chart-40
+fa-pie-chart-45
+fa-pie-chart-5
+fa-pie-chart-50
+fa-pie-chart-55
+fa-pie-chart-60
+fa-pie-chart-65
+fa-pie-chart-70
+fa-pie-chart-75
+fa-pie-chart-80
+fa-pie-chart-85
+fa-pie-chart-90
+fa-pie-chart-95
+fa-piggy-bank
+fa-plane
+fa-play
+fa-play-circle
+fa-play-circle-o
+fa-plug
+fa-plus
+fa-plus-circle
+fa-plus-circle-o
+fa-plus-square
+fa-plus-square-o
+fa-podcast
+fa-podium
+fa-polar-chart
+fa-power-off
+fa-pragma
+fa-prescription
+fa-prescription-sheet
+fa-presentation
+fa-print
+fa-procedure
+fa-projector
+fa-projector-screen
+fa-puzzle-piece
+fa-pyramid-chart
+fa-qrcode
+fa-question
+fa-question-circle
+fa-question-circle-o
+fa-question-square
+fa-question-square-o
+fa-quote-left
+fa-quote-right
+fa-radar-chart
+fa-radiation
+fa-random
+fa-range-chart-area
+fa-range-chart-bar
+fa-receipt
+fa-receipt-x
+fa-recycle
+fa-redo-alt
+fa-redo-arrow
+fa-refresh
+fa-registered
+fa-remove
+fa-repeat
+fa-reply
+fa-reply-all
+fa-retweet
+fa-rmb
+fa-road
+fa-robot
+fa-robot-arm
+fa-rocket
+fa-rotate-left
+fa-rotate-right
+fa-rss
+fa-rss-square
+fa-rub
+fa-save
+fa-save-as
+fa-scatter-chart
+fa-scissors
+fa-search
+fa-search-minus
+fa-search-plus
+fa-send
+fa-send-o
+fa-sequence
+fa-server
+fa-server-arrow-down
+fa-server-arrow-up
+fa-server-ban
+fa-server-bookmark
+fa-server-chart
+fa-server-check
+fa-server-clock
+fa-server-edit
+fa-server-file
+fa-server-heart
+fa-server-lock
+fa-server-new
+fa-server-play
+fa-server-plus
+fa-server-pointer
+fa-server-search
+fa-server-user
+fa-server-wrench
+fa-server-x
+fa-shapes
+fa-share
+fa-share2
+fa-share-alt
+fa-share-alt-square
+fa-share-square
+fa-share-square-o
+fa-shield
+fa-ship
+fa-shopping-bag
+fa-shopping-basket
+fa-shopping-cart
+fa-shower
+fa-signal
+fa-signature
+fa-sign-in
+fa-signing
+fa-sign-language
+fa-sign-out
+fa-sitemap
+fa-sitemap-horizontal
+fa-sitemap-vertical
+fa-size-l
+fa-size-m
+fa-size-s
+fa-size-xl
+fa-size-xs
+fa-size-xxl
+fa-sliders
+fa-smile
+fa-smile-o
+fa-snowflake
+fa-soccer-ball-o
+fa-sort
+fa-sort-alpha-asc
+fa-sort-alpha-desc
+fa-sort-amount-asc
+fa-sort-amount-asc-alt
+fa-sort-amount-desc
+fa-sort-amount-desc-alt
+fa-sort-asc
+fa-sort-desc
+fa-sort-numeric-asc
+fa-sort-numeric-desc
+fa-space-shuttle
+fa-sparkles
+fa-spinner
+fa-spoon
+fa-square
+fa-square-o
+fa-square-selected-o
+fa-star
+fa-star-half
+fa-star-half-o
+fa-star-o
+fa-step-backward
+fa-step-forward
+fa-stethoscope
+fa-sticky-note
+fa-sticky-note-o
+fa-stock-chart
+fa-stop
+fa-stop-circle
+fa-stop-circle-o
+fa-store
+fa-strategy
+fa-street-view
+fa-strikethrough
+fa-subscript
+fa-subway
+fa-suitcase
+fa-sun-o
+fa-superscript
+fa-support
+fa-synonym
+fa-syringe
+fa-table
+fa-table-arrow-down
+fa-table-arrow-up
+fa-table-ban
+fa-table-bookmark
+fa-table-chart
+fa-table-check
+fa-table-clock
+fa-table-cursor
+fa-table-edit
+fa-table-file
+fa-table-heart
+fa-table-lock
+fa-table-new
+fa-table-play
+fa-table-plus
+fa-table-pointer
+fa-table-search
+fa-tablet
+fa-table-user
+fa-table-wrench
+fa-table-x
+fa-tabs
+fa-tachometer
+fa-tag
+fa-tags
+fa-tank
+fa-target-arrow
+fa-tasks
+fa-tasks-alt
+fa-taxi
+fa-television
+fa-terminal
+fa-text-color
+fa-text-height
+fa-text-width
+fa-th
+fa-thermometer-0
+fa-thermometer-1
+fa-thermometer-2
+fa-thermometer-3
+fa-thermometer-4
+fa-th-large
+fa-th-list
+fa-thumbs-down
+fa-thumbs-o-down
+fa-thumbs-o-up
+fa-thumbs-up
+fa-thumb-tack
+fa-ticket
+fa-tiles-2x2
+fa-tiles-3x3
+fa-tiles-8
+fa-tiles-9
+fa-timeline
+fa-timeline-arrow
+fa-times
+fa-times-circle
+fa-times-circle-o
+fa-times-rectangle
+fa-times-rectangle-o
+fa-times-square
+fa-times-square-o
+fa-tint
+fa-toggle-off
+fa-toggle-on
+fa-tools
+fa-trademark
+fa-traffic-light
+fa-traffic-light-go
+fa-traffic-light-stop
+fa-train
+fa-transgender
+fa-transgender-alt
+fa-trash
+fa-trash-o
+fa-tree
+fa-tree-org
+fa-trend-down
+fa-trend-up
+fa-trigger
+fa-trophy
+fa-truck
+fa-try
+fa-tty
+fa-umbrella
+fa-underline
+fa-undo
+fa-undo-alt
+fa-undo-arrow
+fa-universal-access
+fa-university
+fa-unlink
+fa-unlock
+fa-unlock-alt
+fa-upload
+fa-upload-alt
+fa-usd
+fa-user
+fa-user-arrow-down
+fa-user-arrow-up
+fa-user-ban
+fa-user-chart
+fa-user-check
+fa-user-circle
+fa-user-circle-o
+fa-user-clock
+fa-user-cursor
+fa-user-edit
+fa-user-graduate
+fa-user-headset
+fa-user-heart
+fa-user-lock
+fa-user-magnifying-glass
+fa-user-man
+fa-user-md
+fa-user-play
+fa-user-plus
+fa-user-pointer
+fa-users
+fa-users-alt
+fa-users-chat
+fa-user-secret
+fa-user-slash
+fa-user-woman
+fa-user-wrench
+fa-user-x
+fa-variable
+fa-vault
+fa-venus
+fa-venus-double
+fa-venus-mars
+fa-vial
+fa-vials
+fa-video-camera
+fa-volume-control-phone
+fa-volume-down
+fa-volume-off
+fa-volume-up
+fa-wallet
+fa-warning
+fa-wheelchair
+fa-wheelchair-alt
+fa-wifi
+fa-window
+fa-window-alt
+fa-window-alt-2
+fa-window-arrow-down
+fa-window-arrow-up
+fa-window-ban
+fa-window-bookmark
+fa-window-chart
+fa-window-check
+fa-window-clock
+fa-window-close
+fa-window-close-o
+fa-window-cursor
+fa-window-edit
+fa-window-file
+fa-window-heart
+fa-window-lock
+fa-window-maximize
+fa-window-minimize
+fa-window-new
+fa-window-play
+fa-window-plus
+fa-window-pointer
+fa-window-restore
+fa-window-search
+fa-window-terminal
+fa-window-user
+fa-window-wrench
+fa-window-x
+fa-wizard
+fa-workflow
+fa-wrench
+fa-x-axis
+fa-x-ray
+fa-y1-axis
+fa-y2-axis
+fa-y-axis
+fa-yen
+```
+
+## TASK
+
+Using the prompt and icon allowlist files:
+- references/blueprint-template.md
+- references/apex-fa-icons-allowlist.txt
+
+Generate an APEX Application Blueprint Document:
+- file="airbnb-blueprint.md"
+
+Using your generated metadata and functional requirements:
+- out/airbnb-functional-requirements.md
+- out/airbnb-schema-metadata.md
+
+FILE DELIVERY FORMAT (read carefully -- this keeps every deliverable
+intact when it's copied out of the chat window, so precision here
+matters more than usual):
+- Some chat interfaces aggressively re-render Markdown and quietly
+  change spacing, quotes, or line breaks. To keep each deliverable
+  byte-for-byte intact, return every file as a JSON object containing
+  a single "content" key, inside a normal fenced code block.
+- Introduce each file with a plain header line and close it with a
+  matching footer line, exactly like this:
+  <OUTPUT_START file="EXACT_FILENAME">
+  ```json
+  {
+    "content": "RAW_FILE_CONTENT_ESCAPED_AS_JSON_STRING"
+  }
+  ```
+  <OUTPUT_END>
+- Use the EXACT filename given for each file below -- do not rename,
+  do not add extra files, do not skip one.
+- Do not add commentary before, between, or after the file blocks.
+
+
+Produce exactly one file:
+BLOCK 1 -- file="airbnb-blueprint.md"
+
+Don't read any other files unless directed by the prompt. Output nothing outside the markers.

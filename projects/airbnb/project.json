@@ -1,0 +1,14 @@
+{
+  "domain": "airbnb",
+  "slug": "airbnb",
+  "description": "A short-term rental marketplace where hosts list properties, guests browse and book stays, and bookings are tracked from request through payment and stay completion.",
+  "prefix": "ABNB",
+  "entities": "",
+  "relationships": "",
+  "template_version": "3.3",
+  "stages": {
+    "prompts_created": true,
+    "dump_split": false,
+    "blueprint_prompt": true
+  }
+}

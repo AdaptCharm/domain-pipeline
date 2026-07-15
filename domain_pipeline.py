@@ -64,12 +64,15 @@ LANGUAGE_BY_SUFFIX: dict[str, str] = {
 }
 
 OUTPUT_PROTOCOL = textwrap.dedent("""\
-    OUTPUT PROTOCOL (read carefully -- a script parses your response
-    automatically, so precision here matters more than usual):
-    - To prevent chat interfaces from aggressively rendering Markdown and
-      destroying formatting, you MUST return every deliverable file as a
-      JSON object containing a single "content" key.
-    - Wrap EACH JSON object in its own marker pair, exactly like this:
+    FILE DELIVERY FORMAT (read carefully -- this keeps every deliverable
+    intact when it's copied out of the chat window, so precision here
+    matters more than usual):
+    - Some chat interfaces aggressively re-render Markdown and quietly
+      change spacing, quotes, or line breaks. To keep each deliverable
+      byte-for-byte intact, return every file as a JSON object containing
+      a single "content" key, inside a normal fenced code block.
+    - Introduce each file with a plain header line and close it with a
+      matching footer line, exactly like this:
       <OUTPUT_START file="EXACT_FILENAME">
       ```json
       {
@@ -77,9 +80,9 @@ OUTPUT_PROTOCOL = textwrap.dedent("""\
       }
       ```
       <OUTPUT_END>
-    - Use the EXACT filename given for each block below -- do not rename,
-      do not add extra blocks, do not skip one.
-    - Output NOTHING outside the marker blocks.
+    - Use the EXACT filename given for each file below -- do not rename,
+      do not add extra files, do not skip one.
+    - Do not add commentary before, between, or after the file blocks.
 """)
 
 REFERENCE_NOTE = textwrap.dedent("""\
