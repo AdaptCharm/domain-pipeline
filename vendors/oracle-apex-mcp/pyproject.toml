@@ -1,0 +1,46 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "oracle-apex-mcp"
+version = "0.1.0"
+description = "Enterprise-friendly MCP server for Oracle APEX via ORDS HTTP (no wallet / no direct DB driver)."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "AdaptCharm" }]
+keywords = ["mcp", "oracle", "apex", "ords", "ai"]
+dependencies = [
+  "httpx>=0.27",
+  "mcp>=1.6.0",
+  "pydantic>=2.7",
+  "pydantic-settings>=2.3",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+  "pytest-asyncio>=0.24",
+  "respx>=0.21",
+]
+
+[project.scripts]
+oracle-apex-mcp = "oracle_apex_mcp.server:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/oracle_apex_mcp"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/oracle_apex_mcp", "tests", "README.md", "ARCHITECTURE.md"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+markers = [
+  "integration: tests that require a live ORDS endpoint",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"

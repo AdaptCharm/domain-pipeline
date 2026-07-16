@@ -1,0 +1,20 @@
+{
+  "mcpServers": {
+    "oracle-apex-mcp": {
+      "command": "python",
+      "args": ["-m", "oracle_apex_mcp"],
+      "cwd": "vendors/oracle-apex-mcp",
+      "env": {
+        "ORDS_BASE_URL": "https://apex.example.com/ords",
+        "ORDS_SCHEMA": "",
+        "APEX_WORKSPACE": "MY_WORKSPACE",
+        "ORDS_AUTH_MODE": "basic",
+        "ORDS_USERNAME": "service_account",
+        "ORDS_PASSWORD": "change-me",
+        "ORDS_VERIFY_SSL": "true",
+        "ORDS_REST_SQL_ENABLED": "false",
+        "ORDS_DRY_RUN": "false"
+      }
+    }
+  }
+}
