@@ -2,15 +2,12 @@
 
 from __future__ import annotations
 
-import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 
 import httpx
 import pytest
-
 from oracle_apex_mcp.config import Settings, clear_settings_cache
-from oracle_apex_mcp.services import Gateway, build_gateway
-from oracle_apex_mcp.server import reset_gateway
+from oracle_apex_mcp.services import Gateway, build_gateway, container, reset_gateway
 
 
 @pytest.fixture(autouse=True)
@@ -39,7 +36,6 @@ def base_env(monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
     }
     for key, value in env.items():
         monkeypatch.setenv(key, value)
-    # Ensure wallet vars do not leak into assertions unless a test sets them.
     for forbidden in (
         "ORACLE_DB_USER",
         "ORACLE_DB_PASS",
@@ -54,7 +50,7 @@ def base_env(monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
 
 @pytest.fixture
 def settings(base_env: dict[str, str]) -> Settings:
-    return Settings()  # type: ignore[call-arg]
+    return Settings()
 
 
 @pytest.fixture
@@ -67,8 +63,17 @@ def mock_transport() -> httpx.MockTransport:
 
 def make_gateway(
     settings: Settings,
-    handler,
+    handler: Callable[[httpx.Request], httpx.Response],
 ) -> Gateway:
     transport = httpx.MockTransport(handler)
     client = httpx.Client(transport=transport, base_url="")
     return build_gateway(settings, http_client=client)
+
+
+def install_mock_gateway(
+    settings: Settings,
+    handler: Callable[[httpx.Request], httpx.Response],
+) -> Gateway:
+    gateway = make_gateway(settings, handler)
+    container.set(gateway)
+    return gateway

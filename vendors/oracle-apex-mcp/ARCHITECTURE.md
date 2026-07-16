@@ -81,15 +81,25 @@ without ever putting a wallet on a laptop.
                                   leaves the data centre)
 ```
 
-### Layers
+### Layers (package layout)
+
+```
+oracle_apex_mcp/
+  cli.py / app.py / server.py   # process entry + composition root
+  config/                       # settings, constants
+  domain/                       # errors, architecture facts (pure)
+  infra/                        # auth providers, ORDS HTTP adapters
+  services/                     # gateway facade + DI container
+  tools/                        # thin MCP tool handlers + shared response helper
+```
 
 | Layer | Responsibility |
 |---|---|
-| **MCP tools** | Stable tool names + JSON-serialisable results for AI clients |
-| **Domain services** | Workspace/app lifecycle, export packaging, SQL helpers |
-| **ORDS client** | Path building, status handling, pagination, content types |
-| **Auth provider** | Basic / OAuth2 client credentials / static bearer; never logs secrets |
-| **Config** | Env-driven settings (`ORDS_*`, `APEX_*`) — **never** `ORACLE_DB_*` / wallet |
+| **tools/** | MCP surface: stable names, JSON results, shared error mapping |
+| **services/** | Gateway facade (status/ping) + process DI container |
+| **infra/** | Auth + ORDS DB-API + REST SQL HTTP adapters |
+| **domain/** | Errors and architecture metadata (no I/O) |
+| **config/** | Env-driven settings (`ORDS_*`, `APEX_*`) — never wallet vars |
 
 ### Configuration surface (enterprise)
 

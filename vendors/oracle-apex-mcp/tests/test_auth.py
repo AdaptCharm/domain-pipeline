@@ -4,27 +4,26 @@ from __future__ import annotations
 
 import httpx
 import pytest
-
-from oracle_apex_mcp.auth import (
+from oracle_apex_mcp.config import AuthMode, Settings
+from oracle_apex_mcp.infra.auth import (
     BasicAuthProvider,
     BearerAuthProvider,
     OAuth2ClientCredentialsProvider,
     build_auth_provider,
     redact_headers,
 )
-from oracle_apex_mcp.config import AuthMode, Settings
 
 
 def test_basic_auth_provider() -> None:
-    p = BasicAuthProvider("u", "p")
-    assert p.auth_headers() == {}
-    assert isinstance(p.httpx_auth(), httpx.BasicAuth)
+    provider = BasicAuthProvider("u", "p")
+    assert provider.auth_headers() == {}
+    assert isinstance(provider.httpx_auth(), httpx.BasicAuth)
 
 
 def test_bearer_auth_provider() -> None:
-    p = BearerAuthProvider("abc123")
-    assert p.auth_headers() == {"Authorization": "Bearer abc123"}
-    assert p.httpx_auth() is None
+    provider = BearerAuthProvider("abc123")
+    assert provider.auth_headers() == {"Authorization": "Bearer abc123"}
+    assert provider.httpx_auth() is None
 
 
 def test_oauth2_token_fetch_and_cache() -> None:
@@ -67,9 +66,9 @@ def test_build_auth_provider_oauth2(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ORDS_CLIENT_ID", "id")
     monkeypatch.setenv("ORDS_CLIENT_SECRET", "sec")
     monkeypatch.setenv("ORDS_TOKEN_URL", "https://host/ords/oauth/token")
-    s = Settings()  # type: ignore[call-arg]
-    assert s.ords_auth_mode is AuthMode.OAUTH2
-    provider = build_auth_provider(s)
+    settings = Settings()
+    assert settings.ords_auth_mode is AuthMode.OAUTH2
+    provider = build_auth_provider(settings)
     assert isinstance(provider, OAuth2ClientCredentialsProvider)
 
 

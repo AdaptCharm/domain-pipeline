@@ -23,20 +23,22 @@ dev = [
   "pytest>=8.0",
   "pytest-asyncio>=0.24",
   "respx>=0.21",
+  "ruff>=0.8",
 ]
 
 [project.scripts]
-oracle-apex-mcp = "oracle_apex_mcp.server:main"
+oracle-apex-mcp = "oracle_apex_mcp.cli:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/oracle_apex_mcp"]
+packages = ["oracle_apex_mcp"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src/oracle_apex_mcp", "tests", "README.md", "ARCHITECTURE.md"]
+include = ["oracle_apex_mcp", "tests", "README.md", "ARCHITECTURE.md"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+pythonpath = ["."]
 markers = [
   "integration: tests that require a live ORDS endpoint",
 ]
@@ -44,3 +46,13 @@ markers = [
 [tool.ruff]
 line-length = 100
 target-version = "py311"
+src = ["oracle_apex_mcp", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.pyright]
+include = ["oracle_apex_mcp"]
+pythonVersion = "3.11"
+typeCheckingMode = "basic"
+reportMissingImports = true

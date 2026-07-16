@@ -141,20 +141,22 @@ All default tests are offline (httpx mock transport). Mark live checks with
 
 ## Project layout
 
+Layered package (no redundant `src/` nesting):
+
 ```
 vendors/oracle-apex-mcp/
-├── ARCHITECTURE.md          # Approach evaluation + decision
+├── ARCHITECTURE.md
 ├── README.md
 ├── pyproject.toml
-├── src/oracle_apex_mcp/
-│   ├── server.py            # FastMCP tools + CLI
-│   ├── config.py            # ORDS_* settings (rejects wallet env usage)
-│   ├── auth.py              # basic / oauth2 / bearer
-│   ├── services.py          # Gateway wiring
-│   └── client/
-│       ├── http.py
-│       ├── ords_apex.py     # APEX DB-API
-│       └── rest_sql.py      # optional /_/sql
+├── oracle_apex_mcp/              # installable package root
+│   ├── cli.py                    # process entry (console script)
+│   ├── app.py                    # FastMCP composition root
+│   ├── server.py                 # compatibility re-exports
+│   ├── config/                   # settings + constants
+│   ├── domain/                   # errors + architecture facts (no I/O)
+│   ├── infra/                    # auth + ORDS HTTP adapters
+│   ├── services/                 # gateway facade + DI container
+│   └── tools/                    # MCP tool handlers (thin)
 └── tests/
 ```
 

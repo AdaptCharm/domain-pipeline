@@ -6,10 +6,9 @@ import json
 from pathlib import Path
 
 import httpx
-import pytest
-
 from oracle_apex_mcp.config import Settings, clear_settings_cache
-from oracle_apex_mcp.server import (
+from oracle_apex_mcp.services import build_gateway, container, get_gateway, reset_gateway
+from oracle_apex_mcp.tools import (
     apex_architecture,
     apex_delete_app,
     apex_export_app,
@@ -20,25 +19,19 @@ from oracle_apex_mcp.server import (
     apex_rest_sql,
     apex_stats,
     apex_status,
-    get_gateway,
-    reset_gateway,
 )
-from oracle_apex_mcp.services import build_gateway
-import oracle_apex_mcp.server as server_module
 
 
 def _install_mock_gateway(settings: Settings, handler) -> None:
     client = httpx.Client(transport=httpx.MockTransport(handler))
-    gw = build_gateway(settings, http_client=client)
-    reset_gateway()
-    server_module._gateway = gw
+    container.set(build_gateway(settings, http_client=client))
 
 
 def test_apex_architecture_tool() -> None:
     payload = json.loads(apex_architecture())
     assert payload["chosen_approach"] == "ORDS HTTP Gateway"
-    assert payload["wallet_required"] is not True
-    assert any("wallet" in r["reason"].lower() for r in payload["rejected_approaches"])
+    assert payload["wallet_required"] is False
+    assert any("wallet" in item["reason"].lower() for item in payload["rejected_approaches"])
 
 
 def test_status_and_list_tools(settings: Settings) -> None:
@@ -119,10 +112,9 @@ def test_import_missing_file(settings: Settings, tmp_path: Path) -> None:
     assert "error" in payload
 
 
-def test_get_gateway_lazy(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
-    # Without a mock, constructing a real gateway only needs settings — no network until use.
+def test_get_gateway_lazy(settings: Settings) -> None:
     clear_settings_cache()
     reset_gateway()
-    gw = get_gateway()
-    assert gw.settings.apex_workspace == "HR"
+    gateway = get_gateway()
+    assert gateway.settings.apex_workspace == "HR"
     reset_gateway()

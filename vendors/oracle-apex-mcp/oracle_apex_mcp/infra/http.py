@@ -7,9 +7,9 @@ from urllib.parse import quote
 
 import httpx
 
-from oracle_apex_mcp.auth import AuthProvider
-from oracle_apex_mcp.config import Settings
-from oracle_apex_mcp.errors import OrdsHttpError
+from oracle_apex_mcp.config import USER_AGENT, Settings
+from oracle_apex_mcp.domain.errors import OrdsHttpError
+from oracle_apex_mcp.infra.auth import AuthProvider
 
 
 def encode_path_segment(value: str) -> str:
@@ -35,7 +35,7 @@ class OrdsHttpClient:
             verify=settings.ords_verify_ssl,
             headers={
                 "Accept": "application/json, text/plain, */*",
-                "User-Agent": "oracle-apex-mcp/0.1.0",
+                "User-Agent": USER_AGENT,
             },
         )
 
@@ -123,4 +123,9 @@ class OrdsHttpClient:
         )
 
     def delete(self, url: str, *, params: dict[str, Any] | None = None) -> httpx.Response:
-        return self.request("DELETE", url, params=params, expected_statuses={200, 201, 202, 204})
+        return self.request(
+            "DELETE",
+            url,
+            params=params,
+            expected_statuses={200, 201, 202, 204},
+        )

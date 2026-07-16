@@ -4,6 +4,7 @@
       "command": "python",
       "args": ["-m", "oracle_apex_mcp"],
       "cwd": "vendors/oracle-apex-mcp",
+      "_comment": "Package lives at vendors/oracle-apex-mcp/oracle_apex_mcp (no src/ layout)",
       "env": {
         "ORDS_BASE_URL": "https://apex.example.com/ords",
         "ORDS_SCHEMA": "",

@@ -1,4 +1,4 @@
-"""Service layer wiring settings, auth, and ORDS clients."""
+"""Application service: ORDS gateway facade used by MCP tools."""
 
 from __future__ import annotations
 
@@ -7,12 +7,14 @@ from typing import Any
 
 import httpx
 
-from oracle_apex_mcp.auth import AuthProvider, build_auth_provider
-from oracle_apex_mcp.client.http import OrdsHttpClient
-from oracle_apex_mcp.client.ords_apex import OrdsApexClient
-from oracle_apex_mcp.client.rest_sql import RestSqlClient
-from oracle_apex_mcp.config import Settings, assert_no_wallet_env, get_settings
 from oracle_apex_mcp import __version__
+from oracle_apex_mcp.config import PACKAGE_NAME, Settings, assert_no_wallet_env, get_settings
+from oracle_apex_mcp.domain.architecture import ARCHITECTURE_ID
+from oracle_apex_mcp.domain.errors import OrdsHttpError
+from oracle_apex_mcp.infra.auth import AuthProvider, build_auth_provider
+from oracle_apex_mcp.infra.http import OrdsHttpClient
+from oracle_apex_mcp.infra.ords_apex import OrdsApexClient
+from oracle_apex_mcp.infra.rest_sql import RestSqlClient
 
 
 @dataclass
@@ -29,13 +31,12 @@ class Gateway:
         self.http.close()
 
     def status(self) -> dict[str, Any]:
-        wallet_env = assert_no_wallet_env()
         return {
-            "server": "oracle-apex-mcp",
+            "server": PACKAGE_NAME,
             "version": __version__,
-            "architecture": "ords-http-gateway",
+            "architecture": ARCHITECTURE_ID,
             "wallet_required": False,
-            "forbidden_wallet_env_present": wallet_env,
+            "forbidden_wallet_env_present": assert_no_wallet_env(),
             "note": (
                 "This MCP never uses ORACLE_DB_* or wallet variables. "
                 "It communicates with APEX exclusively through ORDS over HTTPS."
@@ -45,28 +46,31 @@ class Gateway:
 
     def ping(self) -> dict[str, Any]:
         """Lightweight connectivity check via workspaces or overview stats."""
+        first_error: str | None = None
         try:
             workspaces = self.apex.list_workspaces()
             return {
                 "ok": True,
                 "probe": "list_workspaces",
-                "sample": _summarise_payload(workspaces),
+                "sample": summarise_payload(workspaces),
             }
-        except Exception as first_exc:  # noqa: BLE001 — report probe failure clearly
-            try:
-                overview = self.apex.overview_statistics()
-                return {
-                    "ok": True,
-                    "probe": "overview_statistics",
-                    "sample": _summarise_payload(overview),
-                    "workspaces_error": str(first_exc),
-                }
-            except Exception as second_exc:  # noqa: BLE001
-                return {
-                    "ok": False,
-                    "probe": "list_workspaces+overview_statistics",
-                    "errors": [str(first_exc), str(second_exc)],
-                }
+        except (OrdsHttpError, httpx.HTTPError, ValueError, OSError) as exc:
+            first_error = str(exc)
+
+        try:
+            overview = self.apex.overview_statistics()
+            return {
+                "ok": True,
+                "probe": "overview_statistics",
+                "sample": summarise_payload(overview),
+                "workspaces_error": first_error,
+            }
+        except (OrdsHttpError, httpx.HTTPError, ValueError, OSError) as exc:
+            return {
+                "ok": False,
+                "probe": "list_workspaces+overview_statistics",
+                "errors": [error for error in (first_error, str(exc)) if error],
+            }
 
 
 def build_gateway(
@@ -78,12 +82,17 @@ def build_gateway(
     cfg = settings or get_settings()
     auth = build_auth_provider(cfg, client=http_client)
     http = OrdsHttpClient(cfg, auth, client=http_client)
-    apex = OrdsApexClient(http, cfg)
-    rest_sql = RestSqlClient(http, cfg)
-    return Gateway(settings=cfg, http=http, apex=apex, rest_sql=rest_sql, auth=auth)
+    return Gateway(
+        settings=cfg,
+        http=http,
+        apex=OrdsApexClient(http, cfg),
+        rest_sql=RestSqlClient(http, cfg),
+        auth=auth,
+    )
 
 
-def _summarise_payload(payload: Any, limit: int = 5) -> Any:
+def summarise_payload(payload: Any, limit: int = 5) -> Any:
+    """Compact large ORDS payloads for status/ping responses."""
     if isinstance(payload, list):
         return {"count": len(payload), "items": payload[:limit]}
     if isinstance(payload, dict):

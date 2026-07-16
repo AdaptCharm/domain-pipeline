@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Mapping, Protocol
+from typing import Any, Protocol
 
 import httpx
 
@@ -16,12 +17,14 @@ class AuthProvider(Protocol):
 
     def auth_headers(self) -> dict[str, str]:
         """Return extra headers (e.g. Authorization for bearer/oauth2)."""
+        ...
 
     def httpx_auth(self) -> httpx.Auth | None:
         """Return an httpx Auth object when applicable (basic)."""
+        ...
 
 
-@dataclass
+@dataclass(frozen=True, slots=True)
 class BasicAuthProvider:
     username: str
     password: str
@@ -33,7 +36,7 @@ class BasicAuthProvider:
         return httpx.BasicAuth(self.username, self.password)
 
 
-@dataclass
+@dataclass(frozen=True, slots=True)
 class BearerAuthProvider:
     token: str
 
@@ -99,11 +102,13 @@ class OAuth2ClientCredentialsProvider:
                 headers={"Accept": "application/json"},
             )
             response.raise_for_status()
-            payload = response.json()
+            payload: Any = response.json()
         finally:
             if owns_client:
                 client.close()
 
+        if not isinstance(payload, dict):
+            raise RuntimeError("OAuth2 token response was not a JSON object")
         token = payload.get("access_token")
         if not token:
             raise RuntimeError("OAuth2 token response missing access_token")
@@ -120,13 +125,18 @@ class OAuth2ClientCredentialsProvider:
 def build_auth_provider(settings: Settings, client: httpx.Client | None = None) -> AuthProvider:
     """Factory for auth providers based on settings."""
     if settings.ords_auth_mode is AuthMode.BASIC:
-        assert settings.ords_username and settings.ords_password
+        if not settings.ords_username or not settings.ords_password:
+            raise ValueError("basic auth requires username and password")
         return BasicAuthProvider(settings.ords_username, settings.ords_password)
     if settings.ords_auth_mode is AuthMode.BEARER:
-        assert settings.ords_bearer_token
+        if not settings.ords_bearer_token:
+            raise ValueError("bearer auth requires token")
         return BearerAuthProvider(settings.ords_bearer_token)
     if settings.ords_auth_mode is AuthMode.OAUTH2:
-        assert settings.ords_token_url and settings.ords_client_id and settings.ords_client_secret
+        if not (
+            settings.ords_token_url and settings.ords_client_id and settings.ords_client_secret
+        ):
+            raise ValueError("oauth2 requires client id, secret, and token URL")
         return OAuth2ClientCredentialsProvider(
             token_url=settings.ords_token_url,
             client_id=settings.ords_client_id,
@@ -141,10 +151,7 @@ def build_auth_provider(settings: Settings, client: httpx.Client | None = None) 
 
 def redact_headers(headers: Mapping[str, str]) -> dict[str, str]:
     """Return a copy of headers with Authorization redacted (for logging/tests)."""
-    result: dict[str, str] = {}
-    for key, value in headers.items():
-        if key.lower() == "authorization":
-            result[key] = "***"
-        else:
-            result[key] = value
-    return result
+    return {
+        key: ("***" if key.lower() == "authorization" else value)
+        for key, value in headers.items()
+    }

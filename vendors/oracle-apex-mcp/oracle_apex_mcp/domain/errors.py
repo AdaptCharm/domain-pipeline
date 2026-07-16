@@ -1,4 +1,4 @@
-"""Domain and HTTP errors for the ORDS gateway."""
+"""Domain and transport errors for the ORDS gateway."""
 
 from __future__ import annotations
 

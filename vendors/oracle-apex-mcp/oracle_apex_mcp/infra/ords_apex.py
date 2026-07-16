@@ -1,27 +1,14 @@
-"""ORDS Database API client for Oracle APEX resources.
-
-Endpoints (relative to ``{base}/_/db-api/{version}``):
-
-* GET  /apex/workspaces/
-* GET  /apex/workspaces/{workspace}/
-* GET  /apex/workspaces/{workspace}/applications/
-* GET  /apex/applications/{app_id}
-* PUT  /apex/workspaces/{workspace}/applications/{app_id}
-* DELETE /apex/workspaces/{workspace}/applications/{app_id}
-* GET  /apex/statistics/overview
-* GET  /apex/statistics/instance/
-* GET  /apex/statistics/workspace/{workspace}/
-* GET  /apex/statistics/application/{app_id}/
-"""
+"""ORDS Database API client for Oracle APEX resources."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
-from oracle_apex_mcp.client.http import OrdsHttpClient, encode_path_segment
 from oracle_apex_mcp.config import Settings
-from oracle_apex_mcp.errors import DryRunSkipped
+from oracle_apex_mcp.domain.errors import DryRunSkipped
+from oracle_apex_mcp.infra.http import OrdsHttpClient, encode_path_segment
 
 
 class OrdsApexClient:
@@ -43,7 +30,7 @@ class OrdsApexClient:
         return self.http.get_json(self._apex("workspaces", workspace) + "/")
 
     def list_applications(self, workspace: str | None = None) -> Any:
-        ws = self._require_workspace(workspace)
+        ws = self.settings.resolve_workspace(workspace)
         return self.http.get_json(self._apex("workspaces", ws, "applications") + "/")
 
     def get_application(
@@ -53,11 +40,7 @@ class OrdsApexClient:
         as_export: bool = False,
         export_format: str | None = None,
     ) -> Any:
-        """Get application metadata or export payload.
-
-        When ``as_export`` is True, prefer the raw export body (SQL/JSON depending
-        on ORDS version and Accept headers).
-        """
+        """Get application metadata or export payload."""
         url = self._apex("applications", str(application_id))
         params: dict[str, Any] = {}
         if export_format:
@@ -65,7 +48,12 @@ class OrdsApexClient:
 
         headers = {"Accept": "application/sql, application/json, text/plain, */*"}
         if as_export:
-            response = self.http.request("GET", url, params=params or None, headers=headers)
+            response = self.http.request(
+                "GET",
+                url,
+                params=params or None,
+                headers=headers,
+            )
             content_type = response.headers.get("content-type", "")
             if "json" in content_type:
                 return {
@@ -96,20 +84,12 @@ class OrdsApexClient:
         path = Path(destination)
         path.parent.mkdir(parents=True, exist_ok=True)
         body = payload.get("body", "")
-        if isinstance(body, (dict, list)):
-            import json
-
-            text = json.dumps(body, indent=2)
-            path.write_text(text, encoding="utf-8")
-            size = len(text.encode("utf-8"))
-        else:
-            text = str(body)
-            path.write_text(text, encoding="utf-8")
-            size = len(text.encode("utf-8"))
+        text = json.dumps(body, indent=2) if isinstance(body, (dict, list)) else str(body)
+        path.write_text(text, encoding="utf-8")
         return {
             "application_id": str(application_id),
             "path": str(path.resolve()),
-            "bytes": size,
+            "bytes": len(text.encode("utf-8")),
             "content_type": payload.get("content_type"),
         }
 
@@ -121,23 +101,9 @@ class OrdsApexClient:
         source: str | Path | bytes,
         content_type: str = "application/sql",
     ) -> dict[str, Any]:
-        """Create or replace an application via PUT.
-
-        ``source`` may be a filesystem path or raw bytes/SQL text.
-        """
-        ws = self._require_workspace(workspace)
-        if isinstance(source, (str, Path)) and not isinstance(source, bytes):
-            path = Path(source)
-            if path.exists() and path.is_file():
-                payload = path.read_bytes()
-                source_label = str(path.resolve())
-            else:
-                payload = str(source).encode("utf-8")
-                source_label = "<inline>"
-        else:
-            payload = bytes(source)
-            source_label = "<bytes>"
-
+        """Create or replace an application via PUT."""
+        ws = self.settings.resolve_workspace(workspace)
+        payload, source_label = _load_bytes(source)
         url = self._apex("workspaces", ws, "applications", str(application_id))
         if self.settings.dry_run:
             raise DryRunSkipped(
@@ -172,7 +138,7 @@ class OrdsApexClient:
         workspace: str | None,
         application_id: int | str,
     ) -> dict[str, Any]:
-        ws = self._require_workspace(workspace)
+        ws = self.settings.resolve_workspace(workspace)
         url = self._apex("workspaces", ws, "applications", str(application_id))
         if self.settings.dry_run:
             raise DryRunSkipped(
@@ -198,7 +164,7 @@ class OrdsApexClient:
         return self.http.get_json(self._apex("statistics", "overview"))
 
     def workspace_statistics(self, workspace: str | None = None) -> Any:
-        ws = self._require_workspace(workspace)
+        ws = self.settings.resolve_workspace(workspace)
         return self.http.get_json(self._apex("statistics", "workspace", ws) + "/")
 
     def application_statistics(self, application_id: int | str) -> Any:
@@ -206,10 +172,11 @@ class OrdsApexClient:
             self._apex("statistics", "application", str(application_id)) + "/"
         )
 
-    def _require_workspace(self, workspace: str | None) -> str:
-        ws = (workspace or self.settings.apex_workspace or "").strip()
-        if not ws:
-            raise ValueError(
-                "workspace is required (pass workspace= or set APEX_WORKSPACE)"
-            )
-        return ws
+
+def _load_bytes(source: str | Path | bytes) -> tuple[bytes, str]:
+    if isinstance(source, bytes):
+        return source, "<bytes>"
+    path = Path(source)
+    if path.exists() and path.is_file():
+        return path.read_bytes(), str(path.resolve())
+    return str(source).encode("utf-8"), "<inline>"
