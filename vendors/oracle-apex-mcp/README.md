@@ -7,7 +7,8 @@ Unlike community servers that open a direct `oracledb` mTLS session with a walle
 talks to APEX **only over HTTPS through ORDS** — the same front door enterprise users
 already use for APEX Builder.
 
-> Full design rationale and alternatives: **[ARCHITECTURE.md](./ARCHITECTURE.md)**
+> Full design rationale and alternatives: **[ARCHITECTURE.md](./ARCHITECTURE.md)**  
+> Progress tracker: **[ROADMAP.md](./ROADMAP.md)**
 
 ## Why this exists
 
